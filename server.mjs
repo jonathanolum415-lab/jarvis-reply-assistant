@@ -223,7 +223,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname === '/api/health' && req.method === 'GET') {
-      sendJson(res, 200, { ok: true, aiConfigured: Boolean(apiBase && apiKey), mediaAnalysisEnabled: Boolean(apiBase && apiKey && visionModel), visionModel: apiBase && apiKey ? visionModel : null });
+      sendJson(res, 200, { ok: true, aiConfigured: Boolean(apiBase && apiKey), visionModelConfigured: Boolean(apiBase && apiKey && visionModel), visionModel: apiBase && apiKey ? visionModel : null });
       return;
     }
     if (url.pathname === '/api/reply' && req.method === 'POST') {
