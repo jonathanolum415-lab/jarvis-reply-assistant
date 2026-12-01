@@ -39,6 +39,133 @@ const modeGrid = $('modeGrid');
 const contextChips = $('contextChips');
 const contextSummary = $('contextSummary');
 const incomingInput = $('incomingInput');
+const mediaPreview = $('mediaPreview');
+const mediaFileInput = $('mediaFileInput');
+const attachButton = $('attachButton');
+const mediaFiles = [];
+const MAX_MEDIA_FILES = 5;
+const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
+
+function addMediaFiles(files) {
+  for ( (const file of files) ) {
+    if (!(file.type.startsWith('image/') || file.type.startsWith('video/'))) {
+      showToast('Choose an image or video file');
+      continue;
+    }
+    if (file.size > MAX_MEDIA_BYTES) {
+      showToast('Each attachment must be 10 MB or smaller');
+      continue;
+    }
+    if (mediaFiles.length >= MAX_MEDIA_FILES) {
+      showToast('You can attach up to 5 files per message');
+      break;
+    }
+    if (mediaFiles.some(item => item.file.name === file.name && item.file.size === file.size)) continue;
+    const item = { id: crypto.randomUUID(), file, url: URL.createObjectURL(file) };
+    mediaFiles.push(item);
+    renderMediaPreviews();
+  }
+}
+
+function renderMediaPreviews() {
+  mediaPreview.replaceChildren();
+  for (const item of mediaFiles) {
+    const card = document.createElement('div');
+    card.className = 'media-preview';
+    const media = document.createElement(item.file.type.startsWith('image/') ? 'img' : 'video');
+    media.src = item.url;
+    if (media.tagName === 'VIDEO') { media.muted = true; media.playsInline = true; }
+    const kind = document.createElement('span');
+    kind.className = 'media-kind';
+    kind.textContent = item.file.type.startsWith('image/') ? 'IMAGE' : 'VIDEO';
+    const remove = document.createElement('button');
+    remove.className = 'media-remove';
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove attachment');
+    remove.addEventListener('click', () => {
+      const index = mediaFiles.findIndex(entry => entry.id === item.id);
+      if (index >= 0) mediaFiles.splice(index, 1);
+      URL.revokeObjectURL(item.url);
+      renderMediaPreviews();
+    });
+    card.append(media, kind, remove);
+    mediaPreview.append(card);
+  }
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not read the selected file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function videoFrames(file) {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    const url = URL.createObjectURL(file);
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+    video.onloadedmetadata = async () => {
+      try {
+        const duration = Number.isFinite(video.duration) ? video.duration : 0;
+        if (!duration) throw new Error('This video could not be read.');
+        const times = [...new Set([0.08, 0.33, 0.66, 0.92].map(f => Math.min(Math.max(duration * f, 0), Math.max(duration - 0.05, 0))) )];
+        const frames = [];
+        for (const time of times) {
+          await new Promise((done, fail) => {
+            video.onseeked = done;
+            video.onerror = fail;
+            video.currentTime = time;
+          });
+          const scale = Math.min(1, 768 / Math.max(video.videoWidth, video.videoHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+          canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          frames.push(canvas.toDataURL('image/jpeg', 0.72));
+        }
+        resolve(frames);
+      } catch (error) { reject(error); }
+      finally { URL.revokeObjectURL(url); video.removeAttribute('src'); video.load(); }
+    };
+    video.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read this video.')); };
+    video.src = url;
+  });
+}
+
+async function prepareMediaForAI() {
+  const media = [];
+  for (const item of mediaFiles) {
+    if (item.file.type.startsWith('image/')) {
+      media.push({ type: 'image', dataUrl: await fileToDataUrl(item.file) });
+    } else {
+      const frames = await videoFrames(item.file);
+      frames.forEach((dataUrl, index) => media.push({ type: 'image', dataUrl, videoFrame: index + 1 }));
+    }
+  }
+  return media;
+}
+
+attachButton.addEventListener('click', () => mediaFileInput.click());
+mediaFileInput.addEventListener('change', () => {
+  addMediaFiles(Array.from(mediaFileInput.files || []));
+  mediaFileInput.value = '';
+});
+incomingInput.addEventListener('paste', event => {
+  const files = Array.from(event.clipboardData?.items || [])
+    .filter(item => item.kind === 'file')
+    .map(item => item.getAsFile())
+    .filter(Boolean);
+  if (files.length) {
+    event.preventDefault();
+    addMediaFiles(files);
+  }
+});
 const voiceButton = $('voiceButton');
 const voiceLabel = $('voiceLabel');
 const voiceStatus = $('voiceStatus');
@@ -307,8 +434,8 @@ function renderContext() {
 async function generate() {
   if (state.replyPending) return '';
   const text = incomingInput.value.trim();
-  if (!text) {
-    showToast('Add an incoming message or use voice input first');
+  if (!text && mediaFiles.length === 0) {
+    showToast('Add a message or attach a picture/video first');
     incomingInput.focus();
     return '';
   }
@@ -326,10 +453,11 @@ async function generate() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: text,
+        message: text || 'Please analyze the attached media and describe what is relevant.',
         mode: state.mode,
         turns: state.turns,
-        context: state.context
+        context: state.context,
+        media: await prepareMediaForAI()
       })
     });
     const payload = await response.json();
