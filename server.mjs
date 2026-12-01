@@ -128,12 +128,12 @@ async function generateReplies(input) {
   const user = [{
     type: 'text',
     text: media.length
-      ? userText + '\\n\\nIMPORTANT: The user attached visual media. Inspect every attached image. If the attachments are video frames, describe the visible sequence and do not claim to have watched audio or unseen moments.'
+      ? userText + '\n\nIMPORTANT: The user attached visual media. Inspect every attached image. If the attachments are video frames, describe the visible sequence and do not claim to have watched audio or unseen moments.'
       : userText
   }];
   media.forEach((item, index) => {
     const dataUrl = String(item?.dataUrl || '');
-    if (item?.type !== 'image' || !/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
+    if (item?.type !== 'image' || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
       throw new Error('An attachment was not a supported JPEG, PNG, or WebP image. Please try saving the media as JPG or PNG.');
     }
     totalMediaChars += dataUrl.length;
@@ -155,6 +155,7 @@ async function generateReplies(input) {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
+      model: visionModel,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user }
