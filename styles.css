@@ -123,7 +123,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .code-language { color: #9fc2bb; font: 8px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .copy-code { padding: 4px 7px; color: #c3ded9; background: transparent; border: 1px solid #48636a; border-radius: 4px; cursor: pointer; font: 8px var(--mono); }
 .copy-code:hover { color: #071d18; background: var(--wa-green-bright); border-color: var(--wa-green-bright); }
-.code-block pre { margin: 0; overflow-x: auto; padding: 11px 12px; color: #e9edef; font: 11px/1.6 var(--mono); tab-size: 2; }
+.code-block pre { margin: 0; overflow: auto; padding: 13px 14px; color: #e9edef; font: 11px/1.65 var(--mono); tab-size: 2; white-space: pre; }
 .code-block code { font: inherit; }
 .code-token.code-comment { color: #72918b; }
 .code-token.code-string { color: #f4c58c; }

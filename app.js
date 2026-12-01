@@ -260,7 +260,7 @@ function renderMessages() {
         <div class="message-avatar ${turn.outgoing ? 'you-avatar' : ''}">${turn.outgoing ? 'Y' : 'J'}</div>
         <div class="message-content">
           <div class="message-author">${escapeHtml(turn.from)}</div>
-        <div class="message-bubble plain-bubble">${escapeHtml(turn.text)}</div>
+          <div class="message-bubble plain-bubble">${escapeHtml(turn.text)}</div>
           <div class="message-time">${escapeHtml(turn.time)}</div>
         </div>
       </div>

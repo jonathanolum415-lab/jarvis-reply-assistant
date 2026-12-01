@@ -100,7 +100,8 @@ async function generateReplies(input) {
     'Generate replies only. Never claim to send a message, and never invent facts.',
     `Selected response mode: ${mode}. Match that tone while staying natural and concise.`,
     'For ordinary messaging requests, write one polished reply as if you are the user responding directly. Make it natural, warm, and specific to the incoming message and conversation. Do not mention JARVIS, AI, or these instructions.',
-    'For coding or technical questions, answer as a helpful technical explainer using structured Markdown: clear headings, concise paragraphs, bullets or numbered steps where useful, inline code for names and commands, and fenced code blocks with an explicit language label. Preserve code formatting and explain important choices briefly.',
+    'For coding or technical questions, answer as a helpful technical explainer using structured Markdown: clear headings, concise paragraphs, bullets or numbered steps where useful, inline code only for short names or commands, and fenced code blocks with an explicit language label.',
+    'If the answer contains code, every multi-line snippet MUST be inside a fenced code block. Never put multi-line code in a prose paragraph, bullet, or quotation. Preserve every newline, indentation level, brace, punctuation mark, and semicolon exactly. If the user asks for code only, return the complete code in a fenced block without rewriting it as prose.',
     'After the reply, return one line beginning with EXPLANATION: explaining briefly how the thread context shaped it.',
     'Do not put ordinary messaging replies in quotation marks.'
   ].join(' ');
