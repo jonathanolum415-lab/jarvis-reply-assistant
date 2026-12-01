@@ -8,7 +8,7 @@ const staticRoot = process.env.NODE_ENV === 'production' ? path.resolve(root, 'd
 const port = Number(process.env.PORT || 3000);
 const apiBase = (process.env.MANUS_API_URL || '').replace(/\/$/, '');
 const apiKey = process.env.MANUS_API_KEY || '';
-const maxBodyBytes = 1024 * 1024;
+const maxBodyBytes = 20 * 1024 * 1024;
 const allowedOrigins = new Set([
   'https://jonathanolum415-lab.github.io',
   'https://jarvisreply-dvh8yfjn.manus.space'
@@ -114,11 +114,22 @@ async function generateReplies(input) {
     'After the reply, return one line beginning with EXPLANATION: explaining briefly how the thread context shaped it.',
     'Do not put ordinary messaging replies in quotation marks.'
   ].join(' ');
-  const user = [
+  const userText = [
     `Incoming message to answer: ${message}`,
     `Conversation transcript:\n${transcript || '(new thread)'}`,
     `Tracked context signals: ${context.join(', ') || '(none)'}`
   ].join('\n\n');
+
+  const media = Array.isArray(input.media) ? input.media : [];
+  if (media.length > 20) throw new Error('Too many media frames were attached.');
+  const imageParts = media.map(item => {
+    const dataUrl = String(item?.dataUrl || '');
+    if (item?.type !== 'image' || !/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
+      throw new Error('An attachment was not a supported image.');
+    }
+    return { type: 'image_url', image_url: { url: dataUrl, detail: 'auto' } };
+  });
+  const user = [{ type: 'text', text: userText }, ...imageParts];
 
   const upstream = await fetch(`${apiBase}/v1/chat/completions`, {
     method: 'POST',
