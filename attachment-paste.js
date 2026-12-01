@@ -1,15 +1,15 @@
 const incomingInput = document.getElementById('incomingInput');
+const mediaFileInput = document.getElementById('mediaFileInput');
 
 function clipboardFiles(clipboardData) {
   const files = [];
   const seen = new Set();
   const add = file => {
-    if (!file) return;
-    const key = `${file.name}:${file.size}:${file.type}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      files.push(file);
-    }
+    if (!file || (!file.type.startsWith('image/') && !file.type.startsWith('video/'))) return;
+    const key = `${file.name || 'clipboard'}:${file.size}:${file.type}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    files.push(file);
   };
 
   for (const item of Array.from(clipboardData?.items || [])) {
@@ -20,29 +20,21 @@ function clipboardFiles(clipboardData) {
 }
 
 document.addEventListener('paste', event => {
-  // The composer already handles paste events that originate in its textarea.
-  if (event.target === incomingInput) return;
-
   const files = clipboardFiles(event.clipboardData);
   if (!files.length) return;
 
   event.preventDefault();
-  const transfer = new DataTransfer();
-  files.forEach(file => transfer.items.add(file));
+  event.stopImmediatePropagation();
 
-  // Re-dispatch to the composer so the existing attachment validation and preview
-  // logic is used regardless of where the user pasted in the app.
-  let forwarded;
   try {
-    forwarded = new ClipboardEvent('paste', {
-      bubbles: true,
-      cancelable: true,
-      clipboardData: transfer
-    });
+    const transfer = new DataTransfer();
+    for (const file of files) transfer.items.add(file);
+    mediaFileInput.files = transfer.files;
+    mediaFileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    incomingInput?.focus();
   } catch {
-    forwarded = new Event('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(forwarded, 'clipboardData', { value: transfer });
+    document.dispatchEvent(new CustomEvent('jarvis-media-paste-error', {
+      detail: { message: 'This browser cannot add pasted files. Try the attachment button or a current browser.' }
+    }));
   }
-  incomingInput.dispatchEvent(forwarded);
-  incomingInput.focus();
-});
+}, true);
