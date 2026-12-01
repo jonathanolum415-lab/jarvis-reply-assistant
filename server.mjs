@@ -8,7 +8,9 @@ const staticRoot = process.env.NODE_ENV === 'production' ? path.resolve(root, 'd
 const port = Number(process.env.PORT || 3000);
 const apiBase = (process.env.MANUS_API_URL || '').replace(/\/$/, '');
 const apiKey = process.env.MANUS_API_KEY || '';
-const maxBodyBytes = 20 * 1024 * 1024;
+const maxBodyBytes = 35 * 1024 * 1024;
+// Override this with the exact vision-capable model name supported by your AI gateway.
+const visionModel = process.env.MANUS_VISION_MODEL || process.env.MANUS_MODEL || 'gpt-4o-mini';
 const allowedOrigins = new Set([
   'https://jonathanolum415-lab.github.io',
   'https://jarvisreply-dvh8yfjn.manus.space'
@@ -97,7 +99,7 @@ async function generateReplies(input) {
   const message = String(input.message || '').trim();
   const turns = Array.isArray(input.turns) ? input.turns.slice(-8) : [];
   const context = Array.isArray(input.context) ? input.context.slice(0, 12) : [];
-  if (!message) throw new Error('Add an incoming message before generating a reply.');
+  if (!message && (!Array.isArray(input.media) || input.media.length === 0)) throw new Error('Add an incoming message or attach an image/video before generating a reply.');
   const codingRequest = /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\b/i.test(message);
 
   const transcript = turns.map(turn => `${turn.from || 'Contact'}: ${turn.text || ''}`).join('\n');
@@ -122,14 +124,29 @@ async function generateReplies(input) {
 
   const media = Array.isArray(input.media) ? input.media : [];
   if (media.length > 20) throw new Error('Too many media frames were attached.');
-  const imageParts = media.map(item => {
+  let totalMediaChars = 0;
+  const user = [{
+    type: 'text',
+    text: media.length
+      ? userText + '\n\nIMPORTANT: The user attached visual media. Inspect every attached image. If the attachments are video frames, describe the visible sequence and do not claim to have watched audio or unseen moments.'
+      : userText
+  }];
+  media.forEach((item, index) => {
     const dataUrl = String(item?.dataUrl || '');
-    if (item?.type !== 'image' || !/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
-      throw new Error('An attachment was not a supported image.');
+    if (item?.type !== 'image' || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
+      throw new Error('An attachment was not a supported JPEG, PNG, or WebP image. Please try saving the media as JPG or PNG.');
     }
-    return { type: 'image_url', image_url: { url: dataUrl, detail: 'auto' } };
+    totalMediaChars += dataUrl.length;
+    if (totalMediaChars > 28 * 1024 * 1024) {
+      throw new Error('The attached media is too large to send. Try fewer or smaller images/videos.');
+    }
+    if (item.videoFrame) {
+      user.push({ type: 'text', text: 'Video frame ' + item.videoFrame + ' (sampled from the attached video):' });
+    } else {
+      user.push({ type: 'text', text: 'Attached image ' + (index + 1) + ':' });
+    }
+    user.push({ type: 'image_url', image_url: { url: dataUrl, detail: 'auto' } });
   });
-  const user = [{ type: 'text', text: userText }, ...imageParts];
 
   const upstream = await fetch(`${apiBase}/v1/chat/completions`, {
     method: 'POST',
@@ -138,6 +155,7 @@ async function generateReplies(input) {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
+      model: visionModel,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user }
