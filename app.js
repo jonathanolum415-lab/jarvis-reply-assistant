@@ -10,6 +10,30 @@ const state = {
 
 const modes = ['Professional', 'Friendly', 'Funny', 'Short', 'Apologetic', 'Romantic', 'JARVIS'];
 const $ = id => document.getElementById(id);
+const themeToggle = $('themeToggle');
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+const storedTheme = (() => {
+  try { return localStorage.getItem('jarvis-theme'); } catch { return null; }
+})();
+let currentTheme = storedTheme === 'light' ? 'light' : 'dark';
+
+function applyTheme(theme, persist = false) {
+  currentTheme = theme;
+  document.documentElement.dataset.theme = theme;
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+  const icon = theme === 'dark'
+    ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>'
+    : '<path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/>';
+  themeToggle.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+  themeToggle.setAttribute('aria-label', `Switch to ${nextTheme} mode`);
+  themeToggle.title = `Switch to ${nextTheme} mode`;
+  themeMeta?.setAttribute('content', theme === 'dark' ? '#111b21' : '#f0f2f5');
+  if (persist) {
+    try { localStorage.setItem('jarvis-theme', theme); } catch { /* Theme still changes for this visit. */ }
+  }
+}
+
+applyTheme(currentTheme);
 const messageStream = $('messageStream');
 const modeGrid = $('modeGrid');
 const contextChips = $('contextChips');
@@ -19,9 +43,9 @@ const voiceButton = $('voiceButton');
 const voiceLabel = $('voiceLabel');
 const voiceStatus = $('voiceStatus');
 const installButton = $('installButton');
-const themeButton = $('themeButton');
 const generatingState = $('generatingState');
 const apiStatus = $('apiStatus');
+const apiStatusDot = $('apiStatusDot');
 const toast = $('toast');
 const API_BASE = window.location.hostname.endsWith('github.io')
   ? 'https://jarvisreply-dvh8yfjn.manus.space'
@@ -236,7 +260,7 @@ function renderMessages() {
         <div class="message-avatar ${turn.outgoing ? 'you-avatar' : ''}">${turn.outgoing ? 'Y' : 'J'}</div>
         <div class="message-content">
           <div class="message-author">${escapeHtml(turn.from)}</div>
-          <div class="message-bubble plain-bubble">${escapeHtml(turn.text)}</div>
+        <div class="message-bubble plain-bubble">${escapeHtml(turn.text)}</div>
           <div class="message-time">${escapeHtml(turn.time)}</div>
         </div>
       </div>
@@ -257,7 +281,7 @@ function renderMessages() {
 
 function renderModes() {
   modeGrid.innerHTML = modes.map((mode, index) => `
-    <button class="mode-button ${state.mode === mode ? 'active' : ''}" data-mode="${mode}">
+    <button class="mode-button ${state.mode === mode ? 'active' : ''}" data-mode="${mode}" aria-pressed="${state.mode === mode}">
       ${String(index + 1).padStart(2, '0')} ${mode}
     </button>
   `).join('');
@@ -290,7 +314,7 @@ async function generate() {
   }
 
   state.incoming = text;
-  state.turns.push({ from: 'Jonah', text, time: '18:49' });
+  state.turns.push({ from: 'Pasted message', text, time: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date()) });
   state.context.unshift(`latest ask: ${text.slice(0, 28)}${text.length > 28 ? '…' : ''}`);
   state.replyPending = true;
   renderMessages();
@@ -390,9 +414,12 @@ async function checkApi() {
   try {
     const response = await fetch(`${API_BASE}/api/health`);
     const payload = await response.json();
-    apiStatus.textContent = payload.aiConfigured ? 'AI endpoint / connected' : 'AI endpoint / needs server config';
+    const connected = Boolean(response.ok && payload.aiConfigured);
+    apiStatus.textContent = connected ? 'AI service ready' : 'AI service needs server setup';
+    apiStatusDot.classList.toggle('connected', connected);
   } catch {
-    apiStatus.textContent = 'AI endpoint / offline';
+    apiStatus.textContent = 'AI service unavailable';
+    apiStatusDot.classList.remove('connected');
   }
 }
 
@@ -401,14 +428,6 @@ function showToast(text) {
   toast.classList.add('show');
   clearTimeout(window.toastTimer);
   window.toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
-}
-
-function applyTheme(theme) {
-  const light = theme === 'light';
-  document.body.classList.toggle('light-theme', light);
-  themeButton.textContent = light ? '☾' : '☼';
-  themeButton.setAttribute('aria-label', light ? 'Use dark theme' : 'Use light theme');
-  themeButton.title = light ? 'Use dark theme' : 'Use light theme';
 }
 
 async function copyCode(button) {
@@ -469,6 +488,7 @@ messageStream.addEventListener('click', event => {
   const button = event.target.closest('[data-copy-code]');
   if (button) copyCode(button);
 });
+themeToggle.addEventListener('click', () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark', true));
 incomingInput.addEventListener('input', () => {
   incomingInput.style.height = 'auto';
   incomingInput.style.height = `${Math.min(incomingInput.scrollHeight, 220)}px`;
@@ -496,17 +516,7 @@ $('newThreadButton').addEventListener('click', () => {
   generatingState.textContent = 'new thread';
   showToast('New empty thread ready');
 });
-$('settingsButton').addEventListener('click', () => showToast('Settings are reserved for the next build'));
-themeButton.addEventListener('click', () => {
-  const nextTheme = document.body.classList.contains('light-theme') ? 'dark' : 'light';
-  applyTheme(nextTheme);
-  try { localStorage.setItem('jarvis-theme', nextTheme); } catch { /* storage may be unavailable */ }
-});
-
 setupPwa();
-let savedTheme = 'dark';
-try { savedTheme = localStorage.getItem('jarvis-theme') || 'dark'; } catch { /* storage may be unavailable */ }
-applyTheme(savedTheme);
 renderMessages();
 renderModes();
 renderContext();

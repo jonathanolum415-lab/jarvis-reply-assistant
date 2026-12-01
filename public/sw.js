@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jarvis-shell-v3';
+const CACHE_NAME = 'jarvis-shell-v5';
 const APP_SHELL = ['./'];
 
 self.addEventListener('install', event => {
