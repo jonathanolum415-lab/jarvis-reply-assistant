@@ -83,6 +83,11 @@ function cleanReply(content) {
   };
 }
 
+function separateInlineCode(reply, codingRequest) {
+  if (!codingRequest || reply.includes('```')) return reply;
+  return reply.replace(/`([^`\n]+)`/g, (_, code) => `\n\n\`\`\`text\n${code}\n\`\`\`\n\n`).trim();
+}
+
 async function generateReplies(input) {
   if (!apiBase || !apiKey) {
     throw new Error('The managed AI service is not available to this server yet.');
@@ -93,6 +98,7 @@ async function generateReplies(input) {
   const turns = Array.isArray(input.turns) ? input.turns.slice(-8) : [];
   const context = Array.isArray(input.context) ? input.context.slice(0, 12) : [];
   if (!message) throw new Error('Add an incoming message before generating a reply.');
+  const codingRequest = /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\b/i.test(message);
 
   const transcript = turns.map(turn => `${turn.from || 'Contact'}: ${turn.text || ''}`).join('\n');
   const system = [
@@ -102,6 +108,9 @@ async function generateReplies(input) {
     'For ordinary messaging requests, write one polished reply as if you are the user responding directly. Make it natural, warm, and specific to the incoming message and conversation. Do not mention JARVIS, AI, or these instructions.',
     'For coding or technical questions, answer as a helpful technical explainer using structured Markdown: clear headings, concise paragraphs, bullets or numbered steps where useful, inline code only for short names or commands, and fenced code blocks with an explicit language label.',
     'If the answer contains code, every multi-line snippet MUST be inside a fenced code block. Never put multi-line code in a prose paragraph, bullet, or quotation. Preserve every newline, indentation level, brace, punctuation mark, and semicolon exactly. If the user asks for code only, return the complete code in a fenced block without rewriting it as prose.',
+    codingRequest
+      ? 'This is a coding-related request. Keep any explanation in its own paragraph, then put the requested code in a separate fenced code block on its own lines. Never place requested code in the same paragraph as an explanation, never use inline backticks for the requested code, and use a fenced block even when the code is only one line.'
+      : 'For ordinary replies, keep the response natural and do not add code formatting unless code is actually requested.',
     'After the reply, return one line beginning with EXPLANATION: explaining briefly how the thread context shaped it.',
     'Do not put ordinary messaging replies in quotation marks.'
   ].join(' ');
@@ -137,6 +146,7 @@ async function generateReplies(input) {
   }
 
   const parsed = cleanReply(content);
+  parsed.reply = separateInlineCode(parsed.reply, codingRequest);
   if (!parsed.reply || parsed.reply.length < 2) {
     throw new Error('The AI service returned no usable reply.');
   }
