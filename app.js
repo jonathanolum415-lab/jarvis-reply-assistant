@@ -459,7 +459,8 @@ async function generate() {
   }
 
   state.incoming = text;
-  state.turns.push({ from: 'Pasted message', text, time: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date()) });
+  const displayText = text || `[Attached ${mediaFiles.length} media file(s)]`;
+  state.turns.push({ from: 'Pasted message', text: displayText, time: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date()) });
   state.context.unshift(`latest ask: ${text.slice(0, 28)}${text.length > 28 ? '…' : ''}`);
   state.replyPending = true;
   renderMessages();
@@ -485,6 +486,8 @@ async function generate() {
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
     state.turns.push({ from: 'JARVIS', text: reply, time: 'now', assistant: true });
     generatingState.textContent = 'live AI response';
+    mediaFiles.splice(0).forEach(item => URL.revokeObjectURL(item.url));
+    renderMediaPreviews();
     showToast('JARVIS reply ready');
   } catch (error) {
     state.explanation = '';
@@ -657,6 +660,8 @@ $('newThreadButton').addEventListener('click', () => {
   state.replyPending = false;
   state.explanation = '';
   incomingInput.value = '';
+  mediaFiles.splice(0).forEach(item => URL.revokeObjectURL(item.url));
+  renderMediaPreviews();
   renderMessages();
   renderContext();
   generatingState.textContent = 'new thread';
