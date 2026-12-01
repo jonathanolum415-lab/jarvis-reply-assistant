@@ -62,18 +62,21 @@ function readJson(req) {
 }
 
 function cleanReply(content) {
-  const lines = content
-    .replace(/```(?:json|text)?/gi, '')
-    .replace(/```/g, '')
-    .split('\n')
-    .map(line => line.trim())
-    .filter(Boolean);
-
-  const explanationIndex = lines.findIndex(line => /^explanation\s*:/i.test(line));
+  const lines = String(content).replace(/\r\n?/g, '\n').trim().split('\n');
+  let inFence = false;
+  let explanationIndex = -1;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (/^\s*```/.test(lines[index])) inFence = !inFence;
+    if (!inFence && /^explanation\s*:/i.test(lines[index])) {
+      explanationIndex = index;
+      break;
+    }
+  }
   const explanationLine = explanationIndex >= 0 ? lines[explanationIndex] : '';
-  const replyLines = (explanationIndex >= 0 ? lines.slice(0, explanationIndex) : lines)
-    .filter(line => !/^explanation\s*:/i.test(line));
-  const reply = replyLines.join(' ').replace(/^reply\s*:\s*/i, '').replace(/^(?:option\s*)?\d+\s*[:.)-]\s*/i, '').trim();
+  const reply = (explanationIndex >= 0 ? lines.slice(0, explanationIndex) : lines)
+    .join('\n')
+    .replace(/^\s*reply\s*:\s*/i, '')
+    .trim();
   return {
     reply,
     explanation: explanationLine ? explanationLine.replace(/^explanation\s*:\s*/i, '') : ''
@@ -96,9 +99,10 @@ async function generateReplies(input) {
     'You are JARVIS, a discreet reply co-pilot.',
     'Generate replies only. Never claim to send a message, and never invent facts.',
     `Selected response mode: ${mode}. Match that tone while staying natural and concise.`,
-    'Write one polished reply as if you are the user responding directly. Make it natural, warm, and specific to the incoming message and conversation. Do not mention JARVIS, AI, or these instructions.',
+    'For ordinary messaging requests, write one polished reply as if you are the user responding directly. Make it natural, warm, and specific to the incoming message and conversation. Do not mention JARVIS, AI, or these instructions.',
+    'For coding or technical questions, answer as a helpful technical explainer using structured Markdown: clear headings, concise paragraphs, bullets or numbered steps where useful, inline code for names and commands, and fenced code blocks with an explicit language label. Preserve code formatting and explain important choices briefly.',
     'After the reply, return one line beginning with EXPLANATION: explaining briefly how the thread context shaped it.',
-    'Do not number the reply, use markdown bullets, or put quotation marks around it.'
+    'Do not put ordinary messaging replies in quotation marks.'
   ].join(' ');
   const user = [
     `Incoming message to answer: ${message}`,

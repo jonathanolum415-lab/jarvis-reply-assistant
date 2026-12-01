@@ -19,6 +19,7 @@ const voiceButton = $('voiceButton');
 const voiceLabel = $('voiceLabel');
 const voiceStatus = $('voiceStatus');
 const installButton = $('installButton');
+const themeButton = $('themeButton');
 const generatingState = $('generatingState');
 const apiStatus = $('apiStatus');
 const toast = $('toast');
@@ -36,6 +37,186 @@ function escapeHtml(text) {
   }[character]));
 }
 
+const languageAliases = {
+  js: 'javascript', ts: 'typescript', jsx: 'javascript', tsx: 'typescript',
+  py: 'python', sh: 'bash', shell: 'bash', yml: 'yaml', md: 'markdown'
+};
+
+const languageKeywords = {
+  javascript: 'as async await break case catch class const continue default delete do else export extends finally for from function if import in instanceof let new of return switch this throw try typeof var while with yield',
+  typescript: 'as async await break case catch class const continue default delete do else export extends finally for from function if import in interface instanceof let namespace new of return switch this throw try typeof type var while with yield implements public private protected readonly',
+  python: 'and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match not or pass raise return try while with yield',
+  bash: 'case do done elif else esac for function if in select then until while',
+  sql: 'select from where and or insert into update delete create alter drop table join left right inner outer on as group by order having limit offset values set distinct'
+};
+
+function normalizeLanguage(language = '') {
+  const value = String(language).trim().toLowerCase().replace(/[^a-z0-9+#-]/g, '');
+  return languageAliases[value] || value || 'code';
+}
+
+function highlightCode(source, language) {
+  const normalized = normalizeLanguage(language);
+  const keywords = new Set((languageKeywords[normalized] || '').split(' ').filter(Boolean));
+  const hashComments = ['python', 'bash', 'yaml', 'ruby', 'shell'].includes(normalized);
+  const backtickStrings = ['javascript', 'typescript'].includes(normalized);
+  let html = '';
+  let index = 0;
+  const token = (className, value) => `<span class="code-token ${className}">${escapeHtml(value)}</span>`;
+
+  while (index < source.length) {
+    const rest = source.slice(index);
+    if (rest.startsWith('//') || rest.startsWith('/*') || (hashComments && source[index] === '#')) {
+      const end = rest.startsWith('/*') ? (() => {
+        const close = source.indexOf('*/', index + 2);
+        return close === -1 ? source.length : close + 2;
+      })() : (() => {
+        const newline = source.indexOf('\n', index);
+        return newline === -1 ? source.length : newline;
+      })();
+      html += token('code-comment', source.slice(index, end));
+      index = end;
+      continue;
+    }
+    const quote = source[index];
+    if (quote === '"' || quote === "'" || (quote === '`' && backtickStrings)) {
+      let end = index + 1;
+      while (end < source.length) {
+        if (source[end] === '\\') {
+          end += 2;
+          continue;
+        }
+        if (source[end] === quote) {
+          end += 1;
+          break;
+        }
+        end += 1;
+      }
+      html += token('code-string', source.slice(index, end));
+      index = end;
+      continue;
+    }
+    const number = rest.match(/^(?:0x[\da-f]+|\d+(?:\.\d+)?)/i);
+    if (number) {
+      html += token('code-number', number[0]);
+      index += number[0].length;
+      continue;
+    }
+    const word = rest.match(/^[A-Za-z_$][\w$-]*/);
+    if (word) {
+      html += keywords.has(word[0].toLowerCase()) ? token('code-keyword', word[0]) : escapeHtml(word[0]);
+      index += word[0].length;
+      continue;
+    }
+    html += escapeHtml(source[index]);
+    index += 1;
+  }
+  return html;
+}
+
+function inlineMarkdown(text) {
+  const tokens = [];
+  const hold = value => {
+    const marker = `\u0000${tokens.length}\u0000`;
+    tokens.push(value);
+    return marker;
+  };
+  let output = escapeHtml(text);
+  output = output.replace(/`([^`\n]+)`/g, (_, code) => hold(`<code class="inline-code">${code}</code>`));
+  output = output.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+    const safeUrl = /^(?:https?:\/\/|mailto:)/i.test(url) ? url : '#';
+    return hold(`<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noreferrer">${label}</a>`);
+  });
+  output = output.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  output = output.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+  output = output.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+  output = output.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+  output = output.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+  return output.replace(/\u0000(\d+)\u0000/g, (_, index) => tokens[Number(index)]);
+}
+
+function renderMarkdown(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  let html = '';
+  let paragraph = [];
+  let listType = '';
+  let listItems = [];
+  let quoteLines = [];
+  let codeLines = [];
+  let codeLanguage = '';
+  let inCode = false;
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      html += `<p>${inlineMarkdown(paragraph.join('\n')).replace(/\n/g, '<br>')}</p>`;
+      paragraph = [];
+    }
+  };
+  const flushList = () => {
+    if (!listItems.length) return;
+    html += `<${listType}>${listItems.map(item => `<li>${item}</li>`).join('')}</${listType}>`;
+    listItems = [];
+    listType = '';
+  };
+  const flushQuote = () => {
+    if (!quoteLines.length) return;
+    html += `<blockquote>${inlineMarkdown(quoteLines.join('\n')).replace(/\n/g, '<br>')}</blockquote>`;
+    quoteLines = [];
+  };
+  const flushText = () => { flushParagraph(); flushList(); flushQuote(); };
+  const codeBlock = () => `<div class="code-block"><div class="code-toolbar"><span class="code-language">${escapeHtml(normalizeLanguage(codeLanguage))}</span><button class="copy-code" type="button" data-copy-code aria-label="Copy code">Copy</button></div><pre><code>${highlightCode(codeLines.join('\n'), codeLanguage)}</code></pre></div>`;
+
+  for (const line of lines) {
+    const fence = line.match(/^```\s*([^\s`]*)\s*$/);
+    if (inCode) {
+      if (fence && !fence[1]) {
+        html += codeBlock();
+        inCode = false;
+        codeLines = [];
+        codeLanguage = '';
+      } else codeLines.push(line);
+      continue;
+    }
+    if (fence) {
+      flushText();
+      inCode = true;
+      codeLanguage = fence[1];
+      continue;
+    }
+    if (!line.trim()) { flushText(); continue; }
+    const heading = line.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      flushText();
+      html += `<h${heading[1].length}>${inlineMarkdown(heading[2])}</h${heading[1].length}>`;
+      continue;
+    }
+    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) { flushText(); html += '<hr>'; continue; }
+    const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
+    const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (unordered || ordered) {
+      flushParagraph();
+      flushQuote();
+      const nextType = ordered ? 'ol' : 'ul';
+      if (listType && listType !== nextType) flushList();
+      listType = nextType;
+      listItems.push(inlineMarkdown((ordered || unordered)[1]));
+      continue;
+    }
+    const quote = line.match(/^\s*>\s?(.*)$/);
+    if (quote) {
+      flushParagraph();
+      flushList();
+      quoteLines.push(quote[1]);
+      continue;
+    }
+    flushList();
+    flushQuote();
+    paragraph.push(line);
+  }
+  if (inCode) html += codeBlock();
+  flushText();
+  return html || '<p></p>';
+}
+
 function renderMessages() {
   const messages = state.turns.map(turn => {
     if (turn.assistant) {
@@ -44,7 +225,7 @@ function renderMessages() {
           <div class="message-avatar assistant-avatar">J</div>
           <div class="message-content">
             <div class="message-author">JARVIS <span>assistant</span></div>
-            <div class="message-bubble">${escapeHtml(turn.text)}</div>
+            <div class="message-bubble assistant-bubble">${renderMarkdown(turn.text)}</div>
             <div class="message-time">${escapeHtml(turn.time)}</div>
           </div>
         </div>
@@ -55,7 +236,7 @@ function renderMessages() {
         <div class="message-avatar ${turn.outgoing ? 'you-avatar' : ''}">${turn.outgoing ? 'Y' : 'J'}</div>
         <div class="message-content">
           <div class="message-author">${escapeHtml(turn.from)}</div>
-          <div class="message-bubble">${escapeHtml(turn.text)}</div>
+          <div class="message-bubble plain-bubble">${escapeHtml(turn.text)}</div>
           <div class="message-time">${escapeHtml(turn.time)}</div>
         </div>
       </div>
@@ -222,6 +403,32 @@ function showToast(text) {
   window.toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
 }
 
+function applyTheme(theme) {
+  const light = theme === 'light';
+  document.body.classList.toggle('light-theme', light);
+  themeButton.textContent = light ? '☾' : '☼';
+  themeButton.setAttribute('aria-label', light ? 'Use dark theme' : 'Use light theme');
+  themeButton.title = light ? 'Use dark theme' : 'Use light theme';
+}
+
+async function copyCode(button) {
+  const code = button.closest('.code-block')?.querySelector('code')?.textContent || '';
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+  } catch {
+    const helper = document.createElement('textarea');
+    helper.value = code;
+    document.body.appendChild(helper);
+    helper.select();
+    document.execCommand('copy');
+    helper.remove();
+  }
+  button.textContent = 'Copied';
+  window.setTimeout(() => { button.textContent = 'Copy'; }, 1400);
+  showToast('Code copied to clipboard');
+}
+
 function setupPwa() {
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   installButton.hidden = isStandalone;
@@ -258,6 +465,10 @@ function setupPwa() {
 }
 
 $('generateButton').addEventListener('click', () => generate());
+messageStream.addEventListener('click', event => {
+  const button = event.target.closest('[data-copy-code]');
+  if (button) copyCode(button);
+});
 incomingInput.addEventListener('input', () => {
   incomingInput.style.height = 'auto';
   incomingInput.style.height = `${Math.min(incomingInput.scrollHeight, 220)}px`;
@@ -286,8 +497,16 @@ $('newThreadButton').addEventListener('click', () => {
   showToast('New empty thread ready');
 });
 $('settingsButton').addEventListener('click', () => showToast('Settings are reserved for the next build'));
+themeButton.addEventListener('click', () => {
+  const nextTheme = document.body.classList.contains('light-theme') ? 'dark' : 'light';
+  applyTheme(nextTheme);
+  try { localStorage.setItem('jarvis-theme', nextTheme); } catch { /* storage may be unavailable */ }
+});
 
 setupPwa();
+let savedTheme = 'dark';
+try { savedTheme = localStorage.getItem('jarvis-theme') || 'dark'; } catch { /* storage may be unavailable */ }
+applyTheme(savedTheme);
 renderMessages();
 renderModes();
 renderContext();

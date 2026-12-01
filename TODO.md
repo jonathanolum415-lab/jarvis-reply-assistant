@@ -1,5 +1,11 @@
 # TODO
 
+## [x] Render coding answers like ChatGPT
+- Preserve Markdown in API replies instead of flattening line breaks or removing fenced code blocks.
+- Render assistant answers with headings, lists, emphasis, blockquotes, inline code, and safe links.
+- Render fenced code with language labels, lightweight syntax highlighting, and a copy button.
+- Add a persistent dark/light theme toggle that matches the existing WhatsApp-inspired visual system.
+
 ## [x] Deliver the ChatGPT-style conversation layout
 - Use a left sidebar for new chats, recent threads, workspace navigation, and the manual-paste disclosure.
 - Give the central conversation a focused ChatGPT-like message stream, model/status header, and rounded message composer.
