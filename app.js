@@ -160,10 +160,10 @@ async function prepareMediaForAI() {
   const media = [];
   for (const item of mediaFiles) {
     if (item.file.type.startsWith('image/')) {
-      media.push({ type: 'image', dataUrl: await compressImage(item.file) });
+      media.push({ type: 'image', name: item.file.name, dataUrl: await compressImage(item.file) });
     } else {
       const frames = await videoFrames(item.file);
-      frames.forEach((dataUrl, index) => media.push({ type: 'image', dataUrl, videoFrame: index + 1 }));
+      frames.forEach((dataUrl, index) => media.push({ type: 'image', name: item.file.name, dataUrl, videoFrame: index + 1 }));
     }
   }
   return media;
@@ -465,7 +465,7 @@ async function generate() {
   state.replyPending = true;
   renderMessages();
   renderContext();
-  generatingState.textContent = 'calling managed AI…';
+  generatingState.textContent = mediaFiles.length ? `sending ${mediaFiles.length} attachment(s) for visual analysis…` : 'calling managed AI…';
   $('generateButton').disabled = true;
   try {
     const response = await fetch(`${API_BASE}/api/reply`, {
