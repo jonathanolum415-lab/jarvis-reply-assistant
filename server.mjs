@@ -99,7 +99,7 @@ async function generateReplies(input) {
   const message = String(input.message || '').trim();
   const turns = Array.isArray(input.turns) ? input.turns.slice(-8) : [];
   const context = Array.isArray(input.context) ? input.context.slice(0, 12) : [];
-  if (!message) throw new Error('Add an incoming message before generating a reply.');
+  if (!message && (!Array.isArray(input.media) || input.media.length === 0)) throw new Error('Add an incoming message or attach an image/video before generating a reply.');
   const codingRequest = /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\b/i.test(message);
 
   const transcript = turns.map(turn => `${turn.from || 'Contact'}: ${turn.text || ''}`).join('\n');
