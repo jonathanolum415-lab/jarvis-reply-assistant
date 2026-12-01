@@ -47,7 +47,7 @@ const MAX_MEDIA_FILES = 5;
 const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
 
 function addMediaFiles(files) {
-  for ( (const file of files) ) {
+  for (const file of files) {
     if (!(file.type.startsWith('image/') || file.type.startsWith('video/'))) {
       showToast('Choose an image or video file');
       continue;
@@ -92,6 +92,24 @@ function renderMediaPreviews() {
     card.append(media, kind, remove);
     mediaPreview.append(card);
   }
+}
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.8));
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read this image.')); };
+    image.src = url;
+  });
 }
 
 function fileToDataUrl(file) {
@@ -142,7 +160,7 @@ async function prepareMediaForAI() {
   const media = [];
   for (const item of mediaFiles) {
     if (item.file.type.startsWith('image/')) {
-      media.push({ type: 'image', dataUrl: await fileToDataUrl(item.file) });
+      media.push({ type: 'image', dataUrl: await compressImage(item.file) });
     } else {
       const frames = await videoFrames(item.file);
       frames.forEach((dataUrl, index) => media.push({ type: 'image', dataUrl, videoFrame: index + 1 }));
