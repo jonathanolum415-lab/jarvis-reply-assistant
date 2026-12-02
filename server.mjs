@@ -315,56 +315,6 @@ async function serveStatic(req, res, pathname) {
 }
 
 
-async function githubRequest(input) {
-  const token = String(input.token || '').trim();
-  if (!token || token.length > 500) throw new Error('A valid GitHub token is required.');
-  const action = String(input.action || '');
-  const owner = String(input.owner || '').trim();
-  const repo = String(input.repo || '').trim();
-  const safePath = String(input.path || '').trim();
-  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-  if (action === 'repos') {
-    const response = await fetch('https://api.github.com/user/repos?sort=updated&per_page=30&visibility=all', { headers });
-    const data = await response.json().catch(() => []);
-    if (!response.ok) throw new Error(data.message || `GitHub returned HTTP ${response.status}.`);
-    return { repositories: data.map(item => ({ full_name:item.full_name,name:item.name,owner:{login:item.owner?.login},description:item.description,private:item.private,default_branch:item.default_branch })) };
-  }
-  if (!/^[A-Za-z0-9_.-]{1,100}$/.test(owner) || !/^[A-Za-z0-9_.-]{1,100}$/.test(repo) || !safePath || safePath.length > 500 || safePath.split('/').some(part => part === '..')) throw new Error('Enter a valid repository owner, name and file path.');
-  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${safePath.split('/').map(encodeURIComponent).join('/')}`;
-  if (action === 'read') {
-    const response = await fetch(url, { headers });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || `GitHub returned HTTP ${response.status}.`);
-    if (data.type !== 'file' || !data.content) throw new Error('That path is not a readable text file.');
-    return { path:data.path,sha:data.sha,content:Buffer.from(data.content.replace(/\\n/g,''),'base64').toString('utf8') };
-  }
-  if (action === 'write') {
-    const content = String(input.content ?? '');
-    if (content.length > 500000) throw new Error('Files must be smaller than 500 KB for this editor.');
-    const body = { message:String(input.message || `Update ${safePath} via JARVIS`).slice(0,120),content:Buffer.from(content,'utf8').toString('base64') };
-    if (input.sha) body.sha = String(input.sha);
-    const response = await fetch(url, { method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body) });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || `GitHub returned HTTP ${response.status}.`);
-    return { path:data.content?.path,sha:data.content?.sha,commitSha:data.commit?.sha };
-  }
-  throw new Error('Unsupported GitHub action.');
-}
-
-async function googleResearch(input) {
-  const key = process.env.GOOGLE_CSE_API_KEY || '';
-  const engine = process.env.GOOGLE_CSE_ID || '';
-  if (!key || !engine) throw new Error('Google research is not configured yet. Add GOOGLE_CSE_API_KEY and GOOGLE_CSE_ID to the Manus server environment.');
-  const query = String(input.query || '').trim();
-  if (!query || query.length > 240) throw new Error('Enter a research query of up to 240 characters.');
-  const endpoint = new URL('https://www.googleapis.com/customsearch/v1');
-  endpoint.search = new URLSearchParams({ key,cx:engine,q:query,num:'8' }).toString();
-  const response = await fetch(endpoint);
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error) throw new Error(data.error?.message || `Google Search returned HTTP ${response.status}.`);
-  return { query,results:(data.items || []).map(item => ({ title:item.title,link:item.link,snippet:item.snippet,displayLink:item.displayLink })) };
-}
-
 const server = http.createServer(async (req, res) => {
   const url = new URL(
     req.url || "/",
@@ -391,23 +341,6 @@ const server = http.createServer(async (req, res) => {
         visionModel: apiBase && apiKey ? visionModel : null,
       });
       return;
-    }
-    if (url.pathname === "/api/plugins" && req.method === "GET") {
-      sendJson(res, 200, { plugins: [
-        { id:"github",name:"GitHub",description:"Browse repositories and read or commit file changes using your session token.",configured:true },
-        { id:"google-research",name:"Google Web Research",description:"Search the web and collect source links using Programmable Search Engine.",configured:Boolean(process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_ID) },
-        { id:"future-connectors",name:"Future integrations",description:"A registry-ready place for additional secure connectors.",configured:false }
-      ] }); return;
-    }
-    if (url.pathname === "/api/github" && req.method === "POST") {
-      const input = await readJson(req);
-      const result = await githubRequest(input);
-      sendJson(res, 200, result); return;
-    }
-    if (url.pathname === "/api/research/search" && req.method === "POST") {
-      const input = await readJson(req);
-      const result = await googleResearch(input);
-      sendJson(res, 200, result); return;
     }
     if (url.pathname === "/api/reply" && req.method === "POST") {
       const input = await readJson(req);
