@@ -587,7 +587,8 @@ async function generate() {
   state.replyPending = true;
   renderMessages();
   renderContext();
-  const liveResearch=$('liveResearchToggle')?.checked===true;\n  generatingState.textContent=liveResearch?'AI + Google research running…':'calling managed AI…';
+  const liveResearch=$('liveResearchToggle')?.checked===true;
+  generatingState.textContent=liveResearch?'AI + Google research running…':'calling managed AI…';
   $('generateButton').disabled = true;
   attachmentButton.disabled = true;
   try {
@@ -599,6 +600,7 @@ async function generate() {
         mode: state.mode,
         turns: apiTurns(),
         context: state.context,
+        liveResearch,
         attachments: attachments.map(({ name, type, dataUrl }) => ({ name, type, dataUrl }))
       })
     });
@@ -607,7 +609,8 @@ async function generate() {
     state.explanation = payload.explanation || '';
     const reply = typeof payload.reply === 'string' ? payload.reply.trim() : '';
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
-    state.turns.push({ from:'JARVIS',text:reply,time:'now',assistant:true,sources:Array.isArray(payload.sources)?payload.sources:[],researchStatus:payload.researchStatus||'off' });\n    
+    state.turns.push({ from:'JARVIS',text:reply,time:'now',assistant:true,sources:Array.isArray(payload.sources)?payload.sources:[],researchStatus:payload.researchStatus||'off' });
+    
     state.pendingRequest = null;
     state.attachments = [];
     attachmentInput.value = '';
