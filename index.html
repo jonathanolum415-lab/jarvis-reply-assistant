@@ -18,7 +18,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./plugins.css?v=1" />
 </head>
 
 <body>
@@ -36,6 +37,7 @@
           </svg>
         </button>
       </header>
+      <nav class="workspace-nav" aria-label="JARVIS tools"><button class="workspace-tab active" data-workspace="chat" type="button">Chat</button><button class="workspace-tab" data-workspace="research" type="button">Research</button><button class="workspace-tab" data-workspace="plugins" type="button">Plugins</button></nav>
       <section class="workspace-copy" aria-labelledby="workspaceTitle">
         <span class="eyebrow">YOUR WORKSPACE</span>
         <h1 id="workspaceTitle">Reply assistant</h1>
@@ -70,7 +72,9 @@
         </button>
       </header>
 
-      <section class="conversation" aria-label="Conversation workspace">
+      <section class="tool-workspace" id="researchWorkspace" hidden aria-labelledby="researchHeading"><div class="tool-heading"><span class="eyebrow">WEB INTELLIGENCE</span><h2 id="researchHeading">Research with JARVIS</h2><p>Search the web, compare sources and collect links. Google Programmable Search credentials are configured on the server.</p></div><form id="researchForm" class="tool-form"><label for="researchQuery">What should JARVIS research?</label><div class="tool-input-row"><input id="researchQuery" type="search" maxlength="240" placeholder="e.g. latest trends in software engineering" required /><button type="submit" id="researchButton">Search web</button></div></form><div id="researchStatus" class="tool-status" role="status"></div><div id="researchResults" class="research-results"></div></section>
+      <section class="tool-workspace" id="pluginsWorkspace" hidden aria-labelledby="pluginsHeading"><div class="tool-heading"><span class="eyebrow">EXTENSIBLE INTEGRATIONS</span><h2 id="pluginsHeading">Plugin manager</h2><p>Connect services only when you choose. Tokens entered here stay in this browser session and are sent only to the JARVIS backend for the requested action.</p></div><div id="pluginCards" class="plugin-cards"></div><section class="plugin-detail" id="githubPanel"><h3>GitHub workspace</h3><p class="tool-muted">Use a fine-grained GitHub token with access only to the repositories you want JARVIS to manage. Grant Contents read/write only if you intend to edit files.</p><label for="githubToken">GitHub personal access token</label><div class="tool-input-row"><input id="githubToken" type="password" autocomplete="off" placeholder="github_pat_…" /><button type="button" id="saveGithubToken">Connect for this session</button></div><div class="tool-input-row"><button type="button" id="loadGithubRepos">Load repositories</button><span id="githubStatus" class="tool-status" role="status"></span></div><div id="githubRepos" class="github-repos"></div><div class="github-file-tools"><h4>Read or update a repository file</h4><div class="tool-input-row"><input id="githubOwner" placeholder="Owner" aria-label="Repository owner" /><input id="githubRepo" placeholder="Repository" aria-label="Repository name" /><input id="githubPath" placeholder="File path, e.g. README.md" aria-label="File path" /></div><button type="button" id="readGithubFile">Read file</button><textarea id="githubFileContent" rows="9" placeholder="File content appears here. Editing is committed only when you press Save file."></textarea><button type="button" id="writeGithubFile">Save file as a Git commit</button></div></section><p class="tool-muted">More integrations can be registered in the plugin catalog as secure backend connectors are added. No Google, GitHub or AI secrets belong in frontend code.</p></section>
+      <section class="conversation" id="chatWorkspace" aria-label="Conversation workspace">
         <div class="conversation-note"><span aria-hidden="true">🔒</span> Messages are only shared with the configured
           AI when you request a reply.</div>
         <div class="message-stream" id="messageStream" aria-live="polite" aria-relevant="additions text"></div>
@@ -144,6 +148,7 @@
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./plugins.js"></script>
 </body>
 
 </html>
