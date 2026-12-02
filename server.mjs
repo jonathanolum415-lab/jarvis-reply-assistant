@@ -274,33 +274,58 @@ async function requestCompletion(messages, model = textModel, timeoutMs = 60000)
 async function searchGoogle(query) {
   const q = String(query || "").trim().slice(0, 240);
   if (!q) throw new Error("The web search query is empty.");
-  const serpKey = process.env.SERPAPI_API_KEY || "";
-  const cseKey = process.env.GOOGLE_CSE_API_KEY || "";
-  const cx = process.env.GOOGLE_CSE_ID || "";
-  let endpoint;
+
+  // Prefer Brave Search for independent web results; retain the existing
+  // Google/SerpApi integrations as a compatibility fallback.
+  const braveKey = process.env.BRAVE_SEARCH_API_KEY || "";
+  let data;
   let provider;
-  if (serpKey) {
-    endpoint = new URL("https://serpapi.com/search.json");
-    endpoint.search = new URLSearchParams({ engine:"google", q, api_key:serpKey, num:"8", gl:"ug", hl:"en" }).toString();
-    provider = "Google Search via SerpApi";
-  } else if (cseKey && cx) {
-    endpoint = new URL("https://www.googleapis.com/customsearch/v1");
-    endpoint.search = new URLSearchParams({ key:cseKey, cx, q, num:"8" }).toString();
-    provider = "Google Custom Search";
+
+  if (braveKey) {
+    const endpoint = new URL("https://api.search.brave.com/res/v1/web/search");
+    endpoint.search = new URLSearchParams({ q, count: "8", country: "UG", search_lang: "en", text_decorations: "false" }).toString();
+    const response = await fetch(endpoint, {
+      headers: { "X-Subscription-Token": braveKey, "Accept": "application/json" },
+      signal: AbortSignal.timeout(20000)
+    });
+    data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || `Brave Search failed (HTTP ${response.status}).`);
+    provider = "Brave Search";
   } else {
-    throw new Error("Live Google research is not configured. Add SERPAPI_API_KEY to the server environment.");
+    const serpKey = process.env.SERPAPI_API_KEY || "";
+    const cseKey = process.env.GOOGLE_CSE_API_KEY || "";
+    const cx = process.env.GOOGLE_CSE_ID || "";
+    let endpoint;
+
+    if (serpKey) {
+      endpoint = new URL("https://serpapi.com/search.json");
+      endpoint.search = new URLSearchParams({ engine:"google", q, api_key:serpKey, num:"8", gl:"ug", hl:"en" }).toString();
+      provider = "Google Search via SerpApi";
+    } else if (cseKey && cx) {
+      endpoint = new URL("https://www.googleapis.com/customsearch/v1");
+      endpoint.search = new URLSearchParams({ key:cseKey, cx, q, num:"8" }).toString();
+      provider = "Google Custom Search";
+    } else {
+      throw new Error("Live web research is not configured. Add BRAVE_SEARCH_API_KEY (recommended) or SERPAPI_API_KEY to the server environment.");
+    }
+
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(20000) });
+    data = await response.json().catch(() => ({}));
+    if (!response.ok || data.error) throw new Error(data.error?.message || `Google search failed (HTTP ${response.status}).`);
   }
-  const response = await fetch(endpoint, { signal: AbortSignal.timeout(20000) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error) throw new Error(data.error?.message || `Google search failed (HTTP ${response.status}).`);
-  const items = Array.isArray(data.organic_results) ? data.organic_results : Array.isArray(data.items) ? data.items : [];
+
+  const items = Array.isArray(data.web?.results)
+    ? data.web.results
+    : Array.isArray(data.organic_results)
+      ? data.organic_results
+      : Array.isArray(data.items) ? data.items : [];
   const sources = items.slice(0,8).map((item,i)=>({
     number:i+1,
     title:String(item.title||"Untitled source").slice(0,300),
-    url:String(item.link||item.url||""),
-    snippet:String(item.snippet||item.description||"").slice(0,1400),
-    site:String(item.source||item.displayed_link||item.displayLink||"").slice(0,180),
-    date:String(item.date||"").slice(0,80)
+    url:String(item.url||item.link||""),
+    snippet:String(item.description||item.snippet||"").replace(/<[^>]*>/g,"").slice(0,1400),
+    site:String(item.profile?.long_name||item.meta_url?.hostname||item.source||item.displayed_link||item.displayLink||"").slice(0,180),
+    date:String(item.page_age||item.date||"").slice(0,80)
   })).filter(item=>/^https?:\/\//i.test(item.url));
   return {sources,provider};
 }
@@ -374,7 +399,7 @@ const server = http.createServer(async (req, res) => {
         aiConfigured: Boolean(apiBase && apiKey),
         visionConfigured: Boolean(apiBase && apiKey && visionModel),
         visionModel: apiBase && apiKey ? visionModel : null,
-        researchConfigured: Boolean(process.env.SERPAPI_API_KEY || (process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_ID)),
+        researchConfigured: Boolean(process.env.BRAVE_SEARCH_API_KEY || process.env.SERPAPI_API_KEY || (process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_ID)),
       });
       return;
     }

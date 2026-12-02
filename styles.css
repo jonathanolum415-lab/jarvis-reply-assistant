@@ -1579,3 +1579,25 @@ body {
 .research-inline-note{margin-top:8px;color:var(--wa-muted);font-size:9px;line-height:1.5}
 .live-research-label{color:var(--wa-accent)!important;font-size:8px!important;letter-spacing:.06em}
 @media(max-width:680px){.live-research-toggle{flex-basis:100%;padding:4px 2px}.composer-tools{align-items:flex-start}.toggle-copy small{font-size:8px}}
+
+
+/* ChatGPT-style live web search sidebar */
+.browser-sidebar{margin:0 0 18px;padding:15px 12px;background:var(--wa-panel);border:1px solid var(--wa-border);border-radius:11px}
+.browser-sidebar-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.browser-sidebar-heading h2{margin:4px 0 0;font-size:14px}
+.browser-query{margin:12px 0 8px;color:var(--wa-secondary-text);font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.browser-sidebar-status{margin:8px 0;color:var(--wa-muted);font-size:9px;line-height:1.5}
+.browser-live-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--wa-border)}
+.browser-live-dot.active{background:var(--wa-green-bright);box-shadow:0 0 0 4px color-mix(in srgb,var(--wa-green) 18%,transparent);animation:browserPulse 1.3s infinite}
+.browser-sidebar-results{display:grid;gap:8px;max-height:48vh;overflow-y:auto}
+.browser-result{padding:10px 9px;background:var(--wa-control);border:1px solid var(--wa-border);border-radius:8px}
+.browser-result-number{display:block;margin-bottom:5px;color:var(--wa-muted);font:8px var(--mono);letter-spacing:.06em}
+.browser-result a{display:block;color:var(--wa-accent);font-size:10px;font-weight:600;line-height:1.45;text-decoration:none;overflow-wrap:anywhere}
+.browser-result a:hover{text-decoration:underline}
+.browser-result p{margin:6px 0;color:var(--wa-secondary-text);font-size:9px;line-height:1.5}
+.browser-result small{color:var(--wa-muted);font-size:8px}
+.browser-empty{color:var(--wa-muted);font-size:9px;line-height:1.6}
+.composer-search-button{display:flex;align-items:center;gap:5px;min-height:28px;padding:5px 9px;color:var(--wa-accent);background:var(--wa-control);border:1px solid var(--wa-border);border-radius:7px;cursor:pointer;font-size:9px}
+.composer-search-button:hover{background:var(--wa-control-hover);border-color:var(--wa-green-bright)}
+@keyframes browserPulse{50%{opacity:.45}}
+@media(max-width:680px){.browser-sidebar-results{max-height:38vh}.browser-sidebar{margin-bottom:14px}}

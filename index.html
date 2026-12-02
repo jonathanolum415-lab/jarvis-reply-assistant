@@ -131,8 +131,9 @@
             <label class="live-research-toggle" for="liveResearchToggle">
               <input id="liveResearchToggle" type="checkbox" checked />
               <span class="toggle-track" aria-hidden="true"></span>
-              <span class="toggle-copy"><strong>Live web research</strong><small>Search the current prompt with Google; chat history and images stay private.</small></span>
+              <span class="toggle-copy"><strong>Live web research</strong><small>Search the current prompt with Brave; chat history and images stay private.</small></span>
             </label>
+            <button class="composer-search-button" id="composerSearchButton" type="button" title="Search the web with JARVIS">⌕ <span>Search</span></button>
             <span class="shortcut"><kbd>Enter</kbd> to send <span aria-hidden="true">·</span> <kbd>Shift + Enter</kbd>
               for a new line</span>
             <span class="composer-hint">Review every reply before you use it.</span>
@@ -150,6 +151,15 @@
       </div>
       <div class="drawer-status"><span class="status-dot" id="apiStatusDot" aria-hidden="true"></span><span
           id="apiStatus" role="status">Checking AI connection…</span></div>
+      <section class="browser-sidebar" id="browserSidebar" hidden aria-label="Web search results">
+        <div class="browser-sidebar-heading">
+          <div><span class="eyebrow">JARVIS SEARCH</span><h2>Web results</h2></div>
+          <span class="browser-live-dot" id="browserLiveDot"></span>
+        </div>
+        <p class="browser-query" id="browserQuery">Search results will appear here when you use Search from the message bar.</p>
+        <div class="browser-sidebar-status" id="browserSidebarStatus" role="status" aria-live="polite">Ready to search</div>
+        <div class="browser-sidebar-results" id="browserSidebarResults"></div>
+      </section>
       <section class="drawer-section" aria-labelledby="toneTitle">
         <div class="drawer-label">
           <h3 id="toneTitle">Response tone</h3><span class="generating-state" id="generatingState">Ready</span>

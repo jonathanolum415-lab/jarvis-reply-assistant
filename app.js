@@ -404,6 +404,24 @@ function renderMarkdown(text) {
   return html || '<p></p>';
 }
 
+function renderBrowserSidebar(query, sources = [], status = "Searching the web…") {
+  const panel = $("browserSidebar");
+  if (!panel) return;
+  panel.hidden = false;
+  $("browserQuery").textContent = query ? `Searching for: ${query}` : "Web search";
+  $("browserSidebarStatus").textContent = status;
+  $("browserLiveDot").classList.toggle("active", /searching|researching/i.test(status));
+  $("browserSidebarResults").innerHTML = sources.length
+    ? sources.map((source, index) => `
+      <article class="browser-result">
+        <span class="browser-result-number">SOURCE ${escapeHtml(source.number || index + 1)}</span>
+        <a href="${escapeHtml(source.url || "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title || "Untitled result")}</a>
+        <p>${escapeHtml(source.snippet || source.description || "Open this source to read more.")}</p>
+        <small>${escapeHtml(source.site || source.date || "Web result")}</small>
+      </article>`).join("")
+    : '<p class="browser-empty">JARVIS is gathering useful pages. Results will appear here while your conversation stays open.</p>';
+}
+
 function renderMessages() {
   const messages=state.turns.map(turn=>{
     if(turn.assistant){
@@ -589,6 +607,7 @@ async function generate() {
   renderMessages();
   renderContext();
   const liveResearch=$('liveResearchToggle')?.checked===true;
+  if (liveResearch) renderBrowserSidebar(requestText, [], "Searching the web while JARVIS prepares your answer…");
   generatingState.textContent=liveResearch?'AI + Google research running…':'calling managed AI…';
   $('generateButton').disabled = true;
   attachmentButton.disabled = true;
@@ -611,6 +630,7 @@ async function generate() {
     const reply = typeof payload.reply === 'string' ? payload.reply.trim() : '';
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
     state.turns.push({ from:'JARVIS',text:reply,time:'now',assistant:true,sources:Array.isArray(payload.sources)?payload.sources:[],researchStatus:payload.researchStatus||'off' });
+    if (liveResearch) renderBrowserSidebar(requestText, Array.isArray(payload.sources) ? payload.sources : [], payload.sources?.length ? `Found ${payload.sources.length} useful web sources` : "No web sources returned — JARVIS answered with its AI model.");
     
     state.pendingRequest = null;
     state.attachments = [];
@@ -622,6 +642,7 @@ async function generate() {
     generatingState.textContent=payload.sources?.length?'AI + web research complete':(payload.researchStatus==='unavailable'?'AI response · research offline':'live AI response');
     showToast(payload.researchStatus==='unavailable'?'JARVIS replied · live research unavailable':(payload.researchStatus==='synthesis-failed'?'JARVIS replied · source links available':(payload.sources?.length?'JARVIS reply ready with web sources':'JARVIS reply ready')));
   } catch (error) {
+    if (liveResearch) renderBrowserSidebar(requestText, [], "Search could not be completed for this request.");
     state.explanation = '';
     generatingState.textContent = 'AI unavailable';
     showToast(error.message || 'The AI API is unavailable. No reply was generated.');
@@ -769,6 +790,17 @@ function setupPwa() {
 }
 
 $('generateButton').addEventListener('click', () => generate());
+$('composerSearchButton')?.addEventListener('click', () => {
+  const toggle = $('liveResearchToggle');
+  if (toggle) toggle.checked = true;
+  if (incomingInput.value.trim() || state.attachments.length) {
+    generate();
+  } else {
+    renderBrowserSidebar("", [], "Type a question in the message bar, then press Search.");
+    incomingInput.focus();
+    showToast("Type what you want to search in the message bar");
+  }
+});
 attachmentButton.addEventListener('click', () => {
   if (!state.replyPending) attachmentInput.click();
 });
