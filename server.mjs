@@ -213,7 +213,7 @@ async function generateReplies(input) {
 
   // Run JARVIS's independent answer and Google search concurrently.
   const aiTask=requestCompletion([{role:"system",content:system},{role:"user",content:userContent}],attachments.length?visionModel:textModel);
-  const searchTask=input.liveResearch===true&&rawMessage?searchGoogle(rawMessage):Promise.resolve(null);
+  const shouldResearch=input.liveResearch===true&&Boolean(rawMessage);\n  const searchTask=shouldResearch?searchGoogle(rawMessage):Promise.resolve(null);
   const [aiResult,searchResult]=await Promise.allSettled([aiTask,searchTask]);
   if(aiResult.status==="rejected") throw aiResult.reason;
   const parsed=cleanReply(aiResult.value);
@@ -221,7 +221,7 @@ async function generateReplies(input) {
   if(!parsed.reply||parsed.reply.length<2) throw new Error("The AI service returned no usable reply.");
 
   let sources=[];
-  let researchStatus=input.liveResearch===true?"unavailable":"off";
+  let researchStatus=input.liveResearch===true?(rawMessage?"unavailable":"skipped"):"off";
   let researchError="";
   let researchProvider="";
   if(searchResult.status==="fulfilled"&&searchResult.value){
@@ -266,8 +266,8 @@ async function requestCompletion(messages, model = textModel, timeoutMs = 60000)
 }
 
 async function searchGoogle(query) {
-  const q = String(query || "").trim();
-  if (!q || q.length > 240) throw new Error("The web search query is empty or too long.");
+  const q = String(query || "").trim().slice(0, 240);
+  if (!q) throw new Error("The web search query is empty.");
   const serpKey = process.env.SERPAPI_API_KEY || "";
   const cseKey = process.env.GOOGLE_CSE_API_KEY || "";
   const cx = process.env.GOOGLE_CSE_ID || "";
