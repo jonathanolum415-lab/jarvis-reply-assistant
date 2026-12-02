@@ -1,110 +1,149 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#111b21" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="JARVIS" />
-    <title>JARVIS Reply Assistant</title>
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css?v=4" />
-  </head>
-  <body>
-    <div class="whatsapp-app">
-      <aside class="chat-sidebar" aria-label="JARVIS workspace">
-        <header class="sidebar-header">
-          <a class="brand" href="./" aria-label="JARVIS Reply Assistant home">
-            <span class="brand-mark" aria-hidden="true">J</span>
-            <span>JARVIS</span>
-          </a>
-          <button class="icon-button new-thread-button" id="newThreadButton" aria-label="Start a new conversation" title="New conversation">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          </button>
-        </header>
-        <section class="workspace-copy" aria-labelledby="workspaceTitle">
-          <span class="eyebrow">YOUR WORKSPACE</span>
-          <h1 id="workspaceTitle">Reply assistant</h1>
-          <p>Bring a message here and shape a reply with JARVIS.</p>
-        </section>
-        <div class="privacy-note">
-          <span class="privacy-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
-          </span>
-          <p><strong>Manual context only</strong><br />Paste messages yourself. JARVIS has no live WhatsApp access.</p>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#111b21" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="JARVIS" />
+  <title>JARVIS Reply Assistant</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
+</head>
+
+<body>
+  <div class="whatsapp-app">
+    <aside class="chat-sidebar" aria-label="JARVIS workspace">
+      <header class="sidebar-header">
+        <a class="brand" href="./" aria-label="JARVIS Reply Assistant home">
+          <span class="brand-mark" aria-hidden="true">J</span>
+          <span>JARVIS</span>
+        </a>
+        <button class="icon-button new-thread-button" id="newThreadButton" aria-label="Start a new conversation"
+          title="New conversation">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      </header>
+      <section class="workspace-copy" aria-labelledby="workspaceTitle">
+        <span class="eyebrow">YOUR WORKSPACE</span>
+        <h1 id="workspaceTitle">Reply assistant</h1>
+        <p>Bring a message here and shape a reply with JARVIS.</p>
+      </section>
+      <div class="privacy-note">
+        <span class="privacy-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <rect x="5" y="10" width="14" height="11" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+          </svg>
+        </span>
+        <p><strong>Manual context only</strong><br />Paste messages yourself. JARVIS has no live WhatsApp access.</p>
+      </div>
+    </aside>
+
+    <main class="chat-main">
+      <header class="chat-header">
+        <div class="assistant-avatar" aria-hidden="true">J</div>
+        <div class="chat-header-copy">
+          <strong>JARVIS Reply Assistant</strong>
+          <span>AI reply workspace <i class="presence-dot" aria-hidden="true"></i></span>
         </div>
-      </aside>
+        <div class="header-disclosure">Manual paste · No WhatsApp connection</div>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode"
+          title="Switch to light mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+          </svg>
+        </button>
+      </header>
 
-      <main class="chat-main">
-        <header class="chat-header">
-          <div class="assistant-avatar" aria-hidden="true">J</div>
-          <div class="chat-header-copy">
-            <strong>JARVIS Reply Assistant</strong>
-            <span>AI reply workspace <i class="presence-dot" aria-hidden="true"></i></span>
-          </div>
-          <div class="header-disclosure">Manual paste · No WhatsApp connection</div>
-          <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
-          </button>
-        </header>
-
-        <section class="conversation" aria-label="Conversation workspace">
-          <div class="conversation-note"><span aria-hidden="true">🔒</span> Messages are only shared with the configured AI when you request a reply.</div>
-          <div class="message-stream" id="messageStream" aria-live="polite" aria-relevant="additions text"></div>
-          <div class="composer-wrap">
-            <div class="voice-status" id="voiceStatus" aria-live="polite"></div>
-            <div class="attachment-strip" id="attachmentList" aria-label="Attached media" hidden></div>
-            <div class="composer">
-              <textarea id="incomingInput" rows="1" aria-label="Incoming message" placeholder="Paste a message or attach a picture…"></textarea>
-              <div class="composer-actions">
-                <button class="icon-button attach-button" id="attachmentButton" type="button" aria-label="Attach a photo" title="Attach a photo">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.3 9.3a2 2 0 0 1-2.8-2.8l8.7-8.7" /></svg>
-                  <span class="sr-only">Attach a photo</span>
-                </button>
-                <input id="attachmentInput" type="file" accept="image/*,video/*" multiple hidden />
-                <button class="icon-button voice-button" id="voiceButton" aria-label="Dictate message" title="Dictate message">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg>
-                  <span id="voiceLabel" class="sr-only">Dictate</span>
-                </button>
-                <button class="send-button" id="generateButton" aria-label="Generate reply" title="Generate reply">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 8-16 8 3-8-3-8Zm3 8h13" /></svg>
-                </button>
-              </div>
+      <section class="conversation" aria-label="Conversation workspace">
+        <div class="conversation-note"><span aria-hidden="true">🔒</span> Messages are only shared with the configured
+          AI when you request a reply.</div>
+        <div class="message-stream" id="messageStream" aria-live="polite" aria-relevant="additions text"></div>
+        <div class="composer-wrap">
+          <div class="voice-status" id="voiceStatus" aria-live="polite"></div>
+          <div class="attachment-strip" id="attachmentList" aria-label="Attached media" hidden></div>
+          <div class="composer">
+            <textarea id="incomingInput" rows="1" aria-label="Incoming message"
+              placeholder="Paste a message or attach a picture…"></textarea>
+            <div class="composer-actions">
+              <button class="icon-button attach-button" id="attachmentButton" type="button" aria-label="Attach a photo"
+                title="Attach a photo">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="m21.4 11.6-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.3 9.3a2 2 0 0 1-2.8-2.8l8.7-8.7" />
+                </svg>
+                <span class="sr-only">Attach a photo</span>
+              </button>
+              <input id="attachmentInput" type="file" accept="image/*,video/*" multiple hidden />
+              <button class="icon-button voice-button" id="voiceButton" aria-label="Dictate message"
+                title="Dictate message">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="12" rx="3" />
+                  <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" />
+                </svg>
+                <span id="voiceLabel" class="sr-only">Dictate</span>
+              </button>
+              <button class="send-button" id="generateButton" aria-label="Generate reply" title="Generate reply">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m4 4 16 8-16 8 3-8-3-8Zm3 8h13" />
+                </svg>
+              </button>
             </div>
-            <div class="composer-tools">
-              <span class="shortcut"><kbd>Enter</kbd> to send <span aria-hidden="true">·</span> <kbd>Shift + Enter</kbd> for a new line</span>
-              <span class="composer-hint">Review every reply before you use it.</span>
-            </div>
           </div>
-        </section>
-      </main>
-
-      <aside class="jarvis-drawer" aria-label="Reply settings and context">
-        <div class="drawer-heading">
-          <div class="drawer-orb" aria-hidden="true">J</div>
-          <div><span class="eyebrow">JARVIS</span><h2>Reply settings</h2></div>
+          <div class="composer-tools">
+            <span class="shortcut"><kbd>Enter</kbd> to send <span aria-hidden="true">·</span> <kbd>Shift + Enter</kbd>
+              for a new line</span>
+            <span class="composer-hint">Review every reply before you use it.</span>
+          </div>
         </div>
-        <div class="drawer-status"><span class="status-dot" id="apiStatusDot" aria-hidden="true"></span><span id="apiStatus" role="status">Checking AI connection…</span></div>
-        <section class="drawer-section" aria-labelledby="toneTitle">
-          <div class="drawer-label"><h3 id="toneTitle">Response tone</h3><span class="generating-state" id="generatingState">Ready</span></div>
-          <div class="mode-grid" id="modeGrid" aria-label="Choose a response tone"></div>
-        </section>
-        <section class="drawer-section context-section" aria-labelledby="contextTitle">
-          <div class="drawer-label"><h3 id="contextTitle">Conversation context</h3><button class="text-button" id="explainButton">Explain reply</button></div>
-          <p class="context-summary" id="contextSummary"></p>
-          <div class="context-chips" id="contextChips"></div>
-          <div class="turn-count"><span class="turn-dot" aria-hidden="true"></span><span id="turnCount">0 turns in working memory</span></div>
-        </section>
-        <button class="install-button" id="installButton" hidden>Install app</button>
-      </aside>
-    </div>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="./app.js"></script>
-  </body>
+      </section>
+    </main>
+
+    <aside class="jarvis-drawer" aria-label="Reply settings and context">
+      <div class="drawer-heading">
+        <div class="drawer-orb" aria-hidden="true">J</div>
+        <div><span class="eyebrow">JARVIS</span>
+          <h2>Reply settings</h2>
+        </div>
+      </div>
+      <div class="drawer-status"><span class="status-dot" id="apiStatusDot" aria-hidden="true"></span><span
+          id="apiStatus" role="status">Checking AI connection…</span></div>
+      <section class="drawer-section" aria-labelledby="toneTitle">
+        <div class="drawer-label">
+          <h3 id="toneTitle">Response tone</h3><span class="generating-state" id="generatingState">Ready</span>
+        </div>
+        <div class="mode-grid" id="modeGrid" aria-label="Choose a response tone"></div>
+      </section>
+      <section class="drawer-section context-section" aria-labelledby="contextTitle">
+        <div class="drawer-label">
+          <h3 id="contextTitle">Conversation context</h3><button class="text-button" id="explainButton">Explain
+            reply</button>
+        </div>
+        <p class="context-summary" id="contextSummary"></p>
+        <div class="context-chips" id="contextChips"></div>
+        <div class="turn-count"><span class="turn-dot" aria-hidden="true"></span><span id="turnCount">0 turns in working
+            memory</span></div>
+      </section>
+      <button class="install-button" id="installButton" hidden>Install app</button>
+    </aside>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+
 </html>
