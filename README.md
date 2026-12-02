@@ -132,16 +132,17 @@ The public GitHub mirror should also be updated when the Pages frontend is inten
 
 ## In-app web research
 
-The Research workspace stays inside JARVIS. It sends the topic to the Node.js backend, searches Google results through SerpApi, and asks the existing managed AI service to synthesize a cited report from the returned search excerpts. The report and source cards render inside the Research workspace; source links open only when the user chooses to verify an individual reference. The original Chat composer also includes a Live web research switch (on by default). When enabled, JARVIS's model response and Google search run concurrently; JARVIS then combines its initial analysis with relevant web evidence and returns numbered citations plus clickable source cards. Only the current prompt text is sent to Google search—not the chat transcript or attached images. If search is unavailable, the original AI response still returns.
+The Research workspace stays inside JARVIS. It sends the topic to the Node.js backend, searches the web through Brave Search API (preferred), with existing Google/SerpApi support as a fallback, and asks the existing managed AI service to synthesize a cited report from the returned search excerpts. The report and source cards render inside the Research workspace; source links open only when the user chooses to verify an individual reference. The original Chat composer also includes a Live web research switch (on by default). When enabled, JARVIS's model response and web search run concurrently; JARVIS then combines its initial analysis with relevant web evidence and returns numbered citations plus clickable source cards. Only the current prompt text is sent to Google search—not the chat transcript or attached images. If search is unavailable, the original AI response still returns.
 
 Configure these as **server-side environment variables** on the Node.js/Manus backend:
 
-- `SERPAPI_API_KEY` — SerpApi key used to retrieve Google Search results (recommended).
+- `BRAVE_SEARCH_API_KEY` — Brave Search API key (recommended). JARVIS uses Brave's independent web index and renders its search results in the in-app sidebar.
+- `SERPAPI_API_KEY` — optional fallback for Google Search results through SerpApi.
 - Legacy fallback only: `GOOGLE_CSE_API_KEY` and `GOOGLE_CSE_ID` for an existing Google Custom Search JSON API entitlement.
 
-The existing `MANUS_API_URL`, `MANUS_API_KEY`, and `MANUS_MODEL` settings power AI replies and synthesis. Keep all credentials on the server; never add them to frontend files. SerpApi provides Google Search results through its documented Google engine endpoint. Google's Custom Search JSON API is closed to new customers and scheduled for discontinuation, so SerpApi is the recommended setup. If search credentials are missing, the normal JARVIS reply still works and the chat marks live research as unavailable.
+The existing `MANUS_API_URL`, `MANUS_API_KEY`, and `MANUS_MODEL` settings power AI replies and synthesis. Keep all credentials on the server; never add them to frontend files. Brave Search API is the recommended setup: it provides structured web results for JARVIS to display inside its sidebar, without relying on Google's search page. Brave Search results are data returned by its API; they are not a full embedded copy of Brave.com. SerpApi remains available as a fallback. If search credentials are missing, the normal JARVIS reply still works and the chat marks live research as unavailable.
 
-Research reports and chat citations are grounded in the search result titles and excerpts returned by Google. They are not a guarantee that every linked page has been fully read, so users should open and verify important original sources. The Live web research switch is enabled by default and can be turned off for private, conversational, or writing-only requests.
+Research reports and chat citations are grounded in the search result titles and excerpts returned by the configured provider (Brave by default). They are not a guarantee that every linked page has been fully read, so users should open and verify important original sources. The Live web research switch is enabled by default and can be turned off for private, conversational, or writing-only requests.
 
 ## Privacy and safety boundaries
 
