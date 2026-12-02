@@ -606,9 +606,7 @@ async function generate() {
   state.replyPending = true;
   renderMessages();
   renderContext();
-  const liveResearch=$('liveResearchToggle')?.checked===true;
-  if (liveResearch) renderBrowserSidebar(requestText, [], "Searching the web while JARVIS prepares your answer…");
-  generatingState.textContent=liveResearch?'AI + Google research running…':'calling managed AI…';
+  generatingState.textContent = 'calling managed AI…';
   $('generateButton').disabled = true;
   attachmentButton.disabled = true;
   try {
@@ -620,7 +618,6 @@ async function generate() {
         mode: state.mode,
         turns: apiTurns(),
         context: state.context,
-        liveResearch,
         attachments: attachments.map(({ name, type, dataUrl }) => ({ name, type, dataUrl }))
       })
     });
@@ -629,9 +626,8 @@ async function generate() {
     state.explanation = payload.explanation || '';
     const reply = typeof payload.reply === 'string' ? payload.reply.trim() : '';
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
-    state.turns.push({ from:'JARVIS',text:reply,time:'now',assistant:true,sources:Array.isArray(payload.sources)?payload.sources:[],researchStatus:payload.researchStatus||'off' });
-    if (liveResearch) renderBrowserSidebar(requestText, Array.isArray(payload.sources) ? payload.sources : [], payload.sources?.length ? `Found ${payload.sources.length} useful web sources` : "No web sources returned — JARVIS answered with its AI model.");
-    
+    state.turns.push({ from: 'JARVIS', text: reply, time: 'now', assistant: true, sources: [] });
+
     state.pendingRequest = null;
     state.attachments = [];
     attachmentInput.value = '';
@@ -639,10 +635,9 @@ async function generate() {
     incomingInput.dispatchEvent(new Event('input'));
     renderAttachmentList();
     renderContext();
-    generatingState.textContent=payload.sources?.length?'AI + web research complete':(payload.researchStatus==='unavailable'?'AI response · research offline':'live AI response');
-    showToast(payload.researchStatus==='unavailable'?'JARVIS replied · live research unavailable':(payload.researchStatus==='synthesis-failed'?'JARVIS replied · source links available':(payload.sources?.length?'JARVIS reply ready with web sources':'JARVIS reply ready')));
+    generatingState.textContent = 'AI response ready';
+    showToast('JARVIS reply ready');
   } catch (error) {
-    if (liveResearch) renderBrowserSidebar(requestText, [], "Search could not be completed for this request.");
     state.explanation = '';
     generatingState.textContent = 'AI unavailable';
     showToast(error.message || 'The AI API is unavailable. No reply was generated.');
@@ -721,7 +716,7 @@ async function checkApi() {
     const researchReady = Boolean(response.ok && payload.researchConfigured);
     apiStatus.textContent = !connected
       ? 'AI service needs server setup'
-      : (researchReady ? 'AI + live research ready' : 'AI ready · add SerpApi key for web research');
+      : (researchReady ? 'AI + JARVIS Search ready' : 'AI ready · add Brave Search API key');
     apiStatusDot.classList.toggle('connected', connected);
   } catch {
     apiStatus.textContent = 'AI service unavailable';
@@ -790,17 +785,41 @@ function setupPwa() {
 }
 
 $('generateButton').addEventListener('click', () => generate());
-$('composerSearchButton')?.addEventListener('click', () => {
-  const toggle = $('liveResearchToggle');
-  if (toggle) toggle.checked = true;
-  if (incomingInput.value.trim() || state.attachments.length) {
-    generate();
-  } else {
-    renderBrowserSidebar("", [], "Type a question in the message bar, then press Search.");
+async function searchFromJarvis() {
+  const query = incomingInput.value.trim();
+  if (!query) {
+    renderBrowserSidebar('', [], 'Type a search query in the message box, then press Search.');
     incomingInput.focus();
-    showToast("Type what you want to search in the message bar");
+    showToast('Enter what you want to search for');
+    return;
   }
-});
+  const button = $('composerSearchButton');
+  if (button.disabled) return;
+  button.disabled = true;
+  button.innerHTML = '⌕ <span>Searching…</span>';
+  renderBrowserSidebar(query, [], 'Searching the web with Brave…');
+  try {
+    const response = await fetch(`${API_BASE}/api/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    });
+    const payload = await response.json();
+    if (!response.ok || payload.error) throw new Error(payload.error || 'JARVIS Search could not complete this request.');
+    const results = Array.isArray(payload.sources) ? payload.sources : [];
+    renderBrowserSidebar(query, results, results.length
+      ? `Found ${results.length} results with ${payload.provider || 'JARVIS Search'}.`
+      : 'No results found. Try a more specific query.');
+    showToast(results.length ? `JARVIS found ${results.length} web results` : 'No web results found');
+  } catch (error) {
+    renderBrowserSidebar(query, [], error.message || 'Search failed. Check the JARVIS search connection.');
+    showToast(error.message || 'JARVIS Search is unavailable');
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '⌕ <span>Search</span>';
+  }
+}
+$('composerSearchButton')?.addEventListener('click', searchFromJarvis);
 attachmentButton.addEventListener('click', () => {
   if (!state.replyPending) attachmentInput.click();
 });
