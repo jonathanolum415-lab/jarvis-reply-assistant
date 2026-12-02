@@ -143,6 +143,64 @@ async function prepareImageAttachment(file) {
   return { dataUrl, type: 'image/jpeg', width: canvas.width, height: canvas.height };
 }
 
+
+async function prepareVideoFrames(file, maxFrames = 4) {
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  video.muted = true;
+  video.playsInline = true;
+  video.src = objectUrl;
+  try {
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = resolve;
+      video.onerror = () => reject(new Error('This video could not be opened by the browser.'));
+    });
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      throw new Error('This video has no readable duration.');
+    }
+    const width = video.videoWidth || 0;
+    const height = video.videoHeight || 0;
+    if (!width || !height) throw new Error('This video has no readable picture frames.');
+    const scale = Math.min(1, 1280 / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare this video for visual analysis.');
+    const fractions = video.duration < 2
+      ? [0.1, 0.5, 0.9].slice(0, maxFrames)
+      : [0.08, 0.33, 0.66, 0.92].slice(0, maxFrames);
+    const frames = [];
+    for (let i = 0; i < fractions.length; i += 1) {
+      const target = Math.min(Math.max(0, video.duration - 0.05), video.duration * fractions[i]);
+      await new Promise((resolve, reject) => {
+        video.onseeked = resolve;
+        video.onerror = () => reject(new Error('Could not read a frame from this video.'));
+        video.currentTime = target;
+      });
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      if (dataUrl.length > 2_200_000) {
+        throw new Error('A video frame is too large to send. Try a shorter or lower-resolution video.');
+      }
+      frames.push({
+        dataUrl,
+        type: 'image/jpeg',
+        width: canvas.width,
+        height: canvas.height,
+        frameNumber: i + 1
+      });
+    }
+    return frames;
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 function renderAttachmentCards(attachments = [], removable = false) {
   return attachments.map((attachment, index) => {
     const src = typeof attachment.dataUrl === 'string' ? attachment.dataUrl : '';
@@ -436,38 +494,62 @@ function discardPendingRequest() {
 async function handleAttachmentSelection(files) {
   const candidates = Array.from(files || []);
   if (!candidates.length) return;
-  if (state.attachments.length >= MAX_ATTACHMENTS) {
-    showToast(`You can attach up to ${MAX_ATTACHMENTS} photos per request.`);
+  let available = MAX_ATTACHMENTS - state.attachments.length;
+  if (available <= 0) {
+    showToast(`You can attach up to ${MAX_ATTACHMENTS} images or video frames per request.`);
     attachmentInput.value = '';
     return;
   }
 
   let totalChars = state.attachments.reduce((total, attachment) => total + attachment.dataUrl.length, 0);
-  for (const file of candidates.slice(0, MAX_ATTACHMENTS - state.attachments.length)) {
+  for (const file of candidates) {
+    if (available <= 0) break;
     try {
-      const prepared = await prepareImageAttachment(file);
-      if (totalChars + prepared.dataUrl.length > MAX_TOTAL_ATTACHMENT_CHARS) {
-        throw new Error('Those images are too large together. Remove one and try again.');
+      let preparedItems;
+      if (String(file.type || '').startsWith('video/')) {
+        const frames = await prepareVideoFrames(file, Math.min(4, available));
+        preparedItems = frames.map(frame => ({
+          name: `${file.name || 'Video'} · frame ${frame.frameNumber}`,
+          size: file.size,
+          ...frame
+        }));
+      } else {
+        const prepared = await prepareImageAttachment(file);
+        preparedItems = [{
+          name: file.name || 'Attached image',
+          size: file.size,
+          ...prepared
+        }];
       }
-      state.attachments.push({
-        id: createAttachmentId(),
-        name: file.name || 'Attached image',
-        size: file.size,
-        ...prepared
-      });
-      totalChars += prepared.dataUrl.length;
+
+      for (const item of preparedItems) {
+        if (available <= 0) break;
+        if (totalChars + item.dataUrl.length > MAX_TOTAL_ATTACHMENT_CHARS) {
+          throw new Error('Those images or video frames are too large together. Remove an attachment and try again.');
+        }
+        state.attachments.push({
+          id: createAttachmentId(),
+          name: item.name,
+          size: item.size,
+          dataUrl: item.dataUrl,
+          type: item.type,
+          width: item.width,
+          height: item.height
+        });
+        totalChars += item.dataUrl.length;
+        available -= 1;
+      }
+      if (String(file.type || '').startsWith('video/')) {
+        showToast(`Prepared ${preparedItems.length} video frames for visual analysis.`);
+      }
     } catch (error) {
-      showToast(error.message || `Could not add ${file.name || 'that image'}.`);
+      showToast(error.message || `Could not add ${file.name || 'that media'}.`);
     }
-  }
-  if (candidates.length > MAX_ATTACHMENTS - state.attachments.length) {
-    showToast(`You can attach up to ${MAX_ATTACHMENTS} photos per request.`);
   }
   attachmentInput.value = '';
   renderAttachmentList();
   renderContext();
 }
-
 async function generate() {
   if (state.replyPending) return '';
   const text = incomingInput.value.trim();
@@ -676,6 +758,31 @@ attachmentButton.addEventListener('click', () => {
   if (!state.replyPending) attachmentInput.click();
 });
 attachmentInput.addEventListener('change', () => handleAttachmentSelection(attachmentInput.files));
+
+document.addEventListener('paste', event => {
+  const clipboard = event.clipboardData;
+  if (!clipboard) return;
+  const files = [];
+  const seen = new Set();
+  for (const item of Array.from(clipboard.items || [])) {
+    if (item.kind !== 'file') continue;
+    const file = item.getAsFile();
+    if (!file || !String(file.type || '').startsWith('image/')) continue;
+    const key = `${file.size}:${file.type}:${file.name || ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    files.push(file);
+  }
+  if (!files.length) {
+    for (const file of Array.from(clipboard.files || [])) {
+      if (String(file.type || '').startsWith('image/')) files.push(file);
+    }
+  }
+  if (!files.length) return;
+  event.preventDefault();
+  handleAttachmentSelection(files);
+});
+
 attachmentList.addEventListener('click', event => {
   const button = event.target.closest('[data-remove-attachment]');
   if (!button) return;
