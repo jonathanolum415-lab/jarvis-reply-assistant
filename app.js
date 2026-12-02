@@ -405,42 +405,50 @@ function renderMarkdown(text) {
 }
 
 function renderMessages() {
-  const messages = state.turns.map(turn => {
-    if (turn.assistant) {
+  const messages=state.turns.map(turn=>{
+    if(turn.assistant){
+      const sources=Array.isArray(turn.sources)&&turn.sources.length
+        ? `<section class="message-sources" aria-label="Web sources"><div class="message-sources-heading">WEB SOURCES <span>${turn.sources.length} references</span></div>${turn.sources.map(source=>`
+          <a class="message-source" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">
+            <span class="source-number">[${escapeHtml(source.number)}]</span>
+            <span class="source-copy"><strong>${escapeHtml(source.title)}</strong><small>${escapeHtml(source.site||source.date||"Google Search")}</small></span>
+            <span class="source-open" aria-hidden="true">↗</span>
+          </a>`).join("")}</section>`
+        : turn.researchStatus==="unavailable"
+          ? '<div class="research-inline-note">Live research was unavailable for this reply. JARVIS answered using its AI model.</div>'
+          : "";
       return `
         <div class="message assistant-message">
           <div class="message-avatar assistant-avatar">J</div>
           <div class="message-content">
-            <div class="message-author">JARVIS <span>assistant</span></div>
+            <div class="message-author">JARVIS <span>assistant${turn.sources?.length?" · AI + web research":""}</span></div>
             <div class="message-bubble assistant-bubble">${renderMarkdown(turn.text)}</div>
+            ${sources}
             <div class="message-time">${escapeHtml(turn.time)}</div>
           </div>
-        </div>
-      `;
+        </div>`;
     }
     return `
-      <div class="message ${turn.outgoing ? 'outgoing' : ''}">
-        <div class="message-avatar ${turn.outgoing ? 'you-avatar' : ''}">${turn.outgoing ? 'Y' : 'J'}</div>
+      <div class="message ${turn.outgoing?"outgoing":""}">
+        <div class="message-avatar ${turn.outgoing?"you-avatar":""}">${turn.outgoing?"Y":"J"}</div>
         <div class="message-content">
           <div class="message-author">${escapeHtml(turn.from)}</div>
           ${renderConversationAttachments(turn.attachments)}
           <div class="message-bubble plain-bubble">${escapeHtml(turn.text)}</div>
           <div class="message-time">${escapeHtml(turn.time)}</div>
         </div>
-      </div>
-    `;
-  }).join('');
-  const typing = state.replyPending ? `
-    <div class="message assistant-message typing-message" aria-label="JARVIS is typing">
+      </div>`;
+  }).join("");
+  const typing=state.replyPending?`
+    <div class="message assistant-message typing-message" aria-label="JARVIS is thinking and researching">
       <div class="message-avatar assistant-avatar">J</div>
       <div class="message-content">
-        <div class="message-author">JARVIS <span>thinking</span></div>
+        <div class="message-author">JARVIS <span class="live-research-label">AI + WEB RESEARCH</span></div>
         <div class="typing-indicator"><i></i><i></i><i></i></div>
       </div>
-    </div>
-  ` : '';
-  messageStream.innerHTML = messages + typing;
-  messageStream.scrollTop = messageStream.scrollHeight;
+    </div>`:"";
+  messageStream.innerHTML=messages+typing;
+  messageStream.scrollTop=messageStream.scrollHeight;
 }
 
 function renderModes() {
@@ -579,7 +587,7 @@ async function generate() {
   state.replyPending = true;
   renderMessages();
   renderContext();
-  generatingState.textContent = 'calling managed AI…';
+  const liveResearch=$('liveResearchToggle')?.checked===true;\n  generatingState.textContent=liveResearch?'AI + Google research running…':'calling managed AI…';
   $('generateButton').disabled = true;
   attachmentButton.disabled = true;
   try {
@@ -599,7 +607,7 @@ async function generate() {
     state.explanation = payload.explanation || '';
     const reply = typeof payload.reply === 'string' ? payload.reply.trim() : '';
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
-    state.turns.push({ from: 'JARVIS', text: reply, time: 'now', assistant: true });
+    state.turns.push({ from:'JARVIS',text:reply,time:'now',assistant:true,sources:Array.isArray(payload.sources)?payload.sources:[],researchStatus:payload.researchStatus||'off' });\n    if(payload.researchStatus==='unavailable') showToast('JARVIS replied, but live research was unavailable.');
     state.pendingRequest = null;
     state.attachments = [];
     attachmentInput.value = '';
@@ -607,7 +615,7 @@ async function generate() {
     incomingInput.dispatchEvent(new Event('input'));
     renderAttachmentList();
     renderContext();
-    generatingState.textContent = 'live AI response';
+    generatingState.textContent=payload.sources?.length?'AI + web research complete':(payload.researchStatus==='unavailable'?'AI response · research offline':'live AI response');
     showToast('JARVIS reply ready');
   } catch (error) {
     state.explanation = '';
