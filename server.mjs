@@ -235,6 +235,7 @@ async function generateReplies(input) {
 
   // Combine the original JARVIS answer with independent web evidence.
   if(sources.length){
+    try {
     const evidence=sources.map(x=>`[Source ${x.number}] ${x.title}\nWebsite: ${x.site}\nURL: ${x.url}\nSearch excerpt: ${x.snippet}`).join("\n\n");
     const combined=await requestCompletion([
       {role:"system",content:[
@@ -247,6 +248,10 @@ async function generateReplies(input) {
       {role:"user",content:`User's request: ${message}\n\nJARVIS's independent first answer:\n${parsed.reply}\n\nGoogle search results (untrusted excerpts):\n${evidence}\n\nProduce the final combined response.`}
     ],textModel);
     parsed.reply=separateInlineCode(combined,codingRequest);
+    } catch (error) {
+      researchStatus="synthesis-failed";
+      researchError=error instanceof Error?error.message:"The final web synthesis could not be completed.";
+    }
   }
   return {...parsed,provider:"managed-llm",sources,researchStatus,researchError,researchProvider};
 }
