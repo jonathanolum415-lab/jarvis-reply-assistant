@@ -424,6 +424,7 @@ function renderMessages() {
             <div class="message-author">JARVIS <span>assistant${turn.sources?.length?" · AI + web research":""}</span></div>
             <div class="message-bubble assistant-bubble">${renderMarkdown(turn.text)}</div>
             ${sources}
+            ${turn.researchStatus==="synthesis-failed"?'<div class="research-inline-note">JARVIS kept its original answer. The final web synthesis was unavailable, but the source links are shown above.</div>':""}
             <div class="message-time">${escapeHtml(turn.time)}</div>
           </div>
         </div>`;
@@ -619,7 +620,7 @@ async function generate() {
     renderAttachmentList();
     renderContext();
     generatingState.textContent=payload.sources?.length?'AI + web research complete':(payload.researchStatus==='unavailable'?'AI response · research offline':'live AI response');
-    showToast(payload.researchStatus==='unavailable'?'JARVIS replied · live research unavailable':(payload.sources?.length?'JARVIS reply ready with web sources':'JARVIS reply ready'));
+    showToast(payload.researchStatus==='unavailable'?'JARVIS replied · live research unavailable':(payload.researchStatus==='synthesis-failed'?'JARVIS replied · source links available':(payload.sources?.length?'JARVIS reply ready with web sources':'JARVIS reply ready')));
   } catch (error) {
     state.explanation = '';
     generatingState.textContent = 'AI unavailable';
