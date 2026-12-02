@@ -18,7 +18,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
 </head>
 
 <body>
@@ -36,7 +36,7 @@
           </svg>
         </button>
       </header>
-      <nav class="workspace-nav" aria-label="JARVIS tools"><button class="workspace-tab active" data-workspace="chat" type="button">Chat</button><button class="workspace-tab" data-workspace="research" type="button">Research</button></nav>
+      
       <section class="workspace-copy" aria-labelledby="workspaceTitle">
         <span class="eyebrow">YOUR WORKSPACE</span>
         <h1 id="workspaceTitle">Reply assistant</h1>
@@ -70,23 +70,28 @@
           </svg>
         </button>
       </header>
-
-      <section class="tool-workspace" id="researchWorkspace" hidden aria-labelledby="researchHeading">
+<nav class="workspace-nav" aria-label="JARVIS tools"><button class="workspace-tab active" data-workspace="chat" type="button">Chat</button><button class="workspace-tab" data-workspace="research" type="button">Research</button></nav>
+      <section class="tool-workspace research-workspace" id="researchWorkspace" hidden aria-labelledby="researchHeading">
         <div class="tool-heading">
-          <span class="eyebrow">WEB INTELLIGENCE</span>
-          <h2 id="researchHeading">Research with Google</h2>
-          <p>Search the live Google website directly. Your search opens in Google, where you can browse results and verify sources. No API keys or plugin tokens needed.</p>
+          <span class="eyebrow">JARVIS INTELLIGENCE</span>
+          <h2 id="researchHeading">Research with JARVIS</h2>
+          <p>Ask a question. JARVIS searches the web, analyses the available evidence and writes your report here — without sending you away.</p>
         </div>
         <form id="researchForm" class="tool-form">
-          <label for="researchQuery">What do you want to research?</label>
+          <label for="researchQuery">What should JARVIS research?</label>
           <div class="tool-input-row">
-            <input id="researchQuery" type="search" maxlength="240" placeholder="e.g. latest trends in software engineering" required />
-            <button type="submit" id="researchButton">Search Google</button>
+            <input id="researchQuery" type="search" maxlength="240" placeholder="e.g. How is AI changing healthcare in 2026?" required />
+            <button type="submit" id="researchButton">Research</button>
           </div>
         </form>
-        <div id="researchStatus" class="tool-status" role="status">Search results will open on Google in a new tab.</div>
-        <div class="research-results" id="researchResults"></div>
-      </section><p class="tool-muted">More integrations can be registered in the plugin catalog as secure backend connectors are added. No Google, GitHub or AI secrets belong in frontend code.</p></section>
+        <div id="researchStatus" class="tool-status" role="status" aria-live="polite">Ready when you are. Your research report will appear below.</div>
+        <section id="researchReport" class="research-report" hidden aria-live="polite">
+          <div class="research-report-heading"><span class="eyebrow">RESEARCH REPORT</span><button type="button" id="copyResearch" class="research-copy">Copy report</button></div>
+          <article id="researchAnswer" class="research-answer"></article>
+          <div class="research-source-heading"><h3>Sources</h3><span id="researchSourceCount"></span></div>
+          <div id="researchResults" class="research-results"></div>
+        </section>
+      </section>
       <section class="conversation" id="chatWorkspace" aria-label="Conversation workspace">
         <div class="conversation-note"><span aria-hidden="true">🔒</span> Messages are only shared with the configured
           AI when you request a reply.</div>

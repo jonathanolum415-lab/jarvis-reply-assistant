@@ -284,6 +284,48 @@ async function generateReplies(input) {
   return { ...parsed, provider: "managed-llm" };
 }
 
+
+async function runResearch(input) {
+  if (!apiBase || !apiKey) throw new Error("The JARVIS AI service is not configured on this server.");
+  const googleKey = process.env.GOOGLE_CSE_API_KEY || "";
+  const searchEngine = process.env.GOOGLE_CSE_ID || "";
+  if (!googleKey || !searchEngine) throw new Error("Web research needs GOOGLE_CSE_API_KEY and GOOGLE_CSE_ID configured as server-side environment variables.");
+  const query = String(input.query || "").trim();
+  if (!query || query.length > 240) throw new Error("Enter a research topic of up to 240 characters.");
+  const endpoint = new URL("https://www.googleapis.com/customsearch/v1");
+  endpoint.search = new URLSearchParams({ key: googleKey, cx: searchEngine, q: query, num: "8" }).toString();
+  const searchResponse = await fetch(endpoint, { signal: AbortSignal.timeout(20000) });
+  const searchData = await searchResponse.json().catch(() => ({}));
+  if (!searchResponse.ok || searchData.error) throw new Error(searchData.error?.message || `Web search failed (HTTP ${searchResponse.status}).`);
+  const sources = (searchData.items || []).slice(0, 8).map((item, index) => ({
+    number: index + 1,
+    title: String(item.title || "Untitled source").slice(0, 300),
+    url: item.link,
+    snippet: String(item.snippet || "").slice(0, 1200),
+    site: String(item.displayLink || "").slice(0, 160)
+  })).filter(item => /^https?:\/\//i.test(item.url));
+  if (!sources.length) return { query, report: "I couldn't find reliable search results for that topic. Try a more specific search phrase.", sources: [] };
+  const sourceContext = sources.map(source => `[Source ${source.number}] ${source.title}\nWebsite: ${source.site}\nURL: ${source.url}\nSearch excerpt: ${source.snippet}`).join("\n\n");
+  const upstream = await fetch(`${apiBase}/v1/chat/completions`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(60000),
+    body: JSON.stringify({
+      model: textModel,
+      messages: [
+        { role: "system", content: "You are JARVIS Research, a careful web research assistant. Produce a useful, well-structured research report in Markdown using only the supplied search excerpts. Cite factual claims inline as [1], [2] matching the source numbers. Never invent facts, quotations, statistics, dates, or details not present in the excerpts. Explain when evidence is limited or sources disagree. End with a short key takeaways section. Do not tell the user to go to Google." },
+        { role: "user", content: `Research topic: ${query}\n\nSearch results and excerpts:\n${sourceContext}\n\nWrite a clear research report with an overview, important findings, context, and key takeaways. Use citations such as [1].` }
+      ],
+      temperature: 0.2
+    })
+  });
+  const aiData = await upstream.json().catch(() => ({}));
+  if (!upstream.ok || aiData.error) throw new Error(aiData.error?.message || `JARVIS research synthesis failed (HTTP ${upstream.status}).`);
+  const report = aiData.choices?.[0]?.message?.content;
+  if (typeof report !== "string" || !report.trim()) throw new Error("JARVIS could not produce the research report.");
+  return { query, report: report.trim(), sources };
+}
+
 async function serveStatic(req, res, pathname) {
   const relative =
     pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
@@ -340,6 +382,12 @@ const server = http.createServer(async (req, res) => {
         visionConfigured: Boolean(apiBase && apiKey && visionModel),
         visionModel: apiBase && apiKey ? visionModel : null,
       });
+      return;
+    }
+    if (url.pathname === "/api/research" && req.method === "POST") {
+      const input = await readJson(req);
+      const result = await runResearch(input);
+      sendJson(res, 200, result);
       return;
     }
     if (url.pathname === "/api/reply" && req.method === "POST") {

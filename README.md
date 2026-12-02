@@ -130,11 +130,18 @@ git push origin main
 The public GitHub mirror should also be updated when the Pages frontend is intended to change.
 
 
-## Google research
+## In-app web research
 
-The Research workspace opens the official Google Search website in a new tab with your query. It does not require API keys, plugin tokens, or a separate backend endpoint. Browse the Google results and open the sources you want to verify.
+The Research workspace stays inside JARVIS. It sends the topic to the Node.js backend, searches the web through Google Programmable Search, and asks the existing managed AI service to synthesize a cited report from the returned search excerpts. The report and source cards render inside the Research workspace; source links open only when the user chooses to verify an individual reference.
 
-The Research workspace is a direct Google Search handoff, not an in-app article summarizer. The existing JARVIS reply-generation API remains unchanged.
+Configure these as **server-side environment variables** on the Node.js/Manus backend:
+
+- `GOOGLE_CSE_API_KEY` — Google Custom Search JSON API key
+- `GOOGLE_CSE_ID` — Programmable Search Engine ID
+
+The existing `MANUS_API_URL`, `MANUS_API_KEY`, and `MANUS_MODEL` settings power the report synthesis. Keep all credentials on the server; never add them to frontend files. If either Google setting is missing, JARVIS displays a setup error inside the Research workspace. The existing `POST /api/reply` route and reply workflow are unchanged.
+
+Research reports are grounded in the search result titles and excerpts returned by Google. They are not a guarantee that every linked page has been fully read, so users should open and verify important original sources.
 
 ## Privacy and safety boundaries
 
