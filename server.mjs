@@ -8,6 +8,8 @@ const staticRoot = process.env.NODE_ENV === 'production' ? path.resolve(root, 'd
 const port = Number(process.env.PORT || 3000);
 const apiBase = (process.env.MANUS_API_URL || '').replace(/\/$/, '');
 const apiKey = process.env.MANUS_API_KEY || '';
+const textModel = process.env.MANUS_MODEL || 'gpt-4o-mini';
+const visionModel = process.env.MANUS_VISION_MODEL || textModel;
 const maxBodyBytes = 12 * 1024 * 1024;
 const maxAttachments = 4;
 const maxAttachmentChars = 6 * 1024 * 1024;
@@ -189,6 +191,7 @@ async function generateReplies(input) {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
+      model: attachments.length ? visionModel : textModel,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: userContent }
@@ -256,7 +259,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname === '/api/health' && req.method === 'GET') {
-      sendJson(res, 200, { ok: true, aiConfigured: Boolean(apiBase && apiKey) });
+      sendJson(res, 200, { ok: true, aiConfigured: Boolean(apiBase && apiKey), visionConfigured: Boolean(apiBase && apiKey && visionModel), visionModel: apiBase && apiKey ? visionModel : null });
       return;
     }
     if (url.pathname === '/api/reply' && req.method === 'POST') {
