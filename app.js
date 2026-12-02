@@ -588,7 +588,7 @@ async function generate() {
   }
 
   const requestText = text || 'Please analyze the attached image(s).';
-  const requestKey = `${text}\\u0000${attachments.map(attachment => attachment.id).join('|')}`;
+  const requestKey = `${text}\u0000${attachments.map(attachment => attachment.id).join('|')}`;
   if (state.pendingRequest?.key === requestKey) {
     attachments = state.pendingRequest.attachments;
   } else {
