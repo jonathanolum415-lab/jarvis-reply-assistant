@@ -607,7 +607,7 @@ async function generate() {
     state.explanation = payload.explanation || '';
     const reply = typeof payload.reply === 'string' ? payload.reply.trim() : '';
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
-    state.turns.push({ from:'JARVIS',text:reply,time:'now',assistant:true,sources:Array.isArray(payload.sources)?payload.sources:[],researchStatus:payload.researchStatus||'off' });\n    if(payload.researchStatus==='unavailable') showToast('JARVIS replied, but live research was unavailable.');
+    state.turns.push({ from:'JARVIS',text:reply,time:'now',assistant:true,sources:Array.isArray(payload.sources)?payload.sources:[],researchStatus:payload.researchStatus||'off' });\n    
     state.pendingRequest = null;
     state.attachments = [];
     attachmentInput.value = '';
@@ -616,7 +616,7 @@ async function generate() {
     renderAttachmentList();
     renderContext();
     generatingState.textContent=payload.sources?.length?'AI + web research complete':(payload.researchStatus==='unavailable'?'AI response · research offline':'live AI response');
-    showToast('JARVIS reply ready');
+    showToast(payload.researchStatus==='unavailable'?'JARVIS replied · live research unavailable':(payload.sources?.length?'JARVIS reply ready with web sources':'JARVIS reply ready'));
   } catch (error) {
     state.explanation = '';
     generatingState.textContent = 'AI unavailable';
