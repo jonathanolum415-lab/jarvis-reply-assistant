@@ -272,3 +272,19 @@ kbd { padding: 2px 4px; color: var(--wa-secondary-text); background: color-mix(i
   .media-preview { width: 76px; height: 68px; }
   .attach-button { width: 32px; height: 32px; }
 }
+
+
+/* iOS/Safari: keep the message composer completely free of focus rings. */
+.composer:focus-within,
+.composer textarea,
+.composer textarea:focus,
+.composer textarea:focus-visible,
+textarea#incomingInput,
+textarea#incomingInput:focus,
+textarea#incomingInput:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
