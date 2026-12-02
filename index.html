@@ -67,7 +67,7 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.6-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.3 9.3a2 2 0 0 1-2.8-2.8l8.7-8.7" /></svg>
                   <span class="sr-only">Attach a photo</span>
                 </button>
-                <input id="attachmentInput" type="file" accept="image/*" multiple hidden />
+                <input id="attachmentInput" type="file" accept="image/*,video/*" multiple hidden />
                 <button class="icon-button voice-button" id="voiceButton" aria-label="Dictate message" title="Dictate message">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg>
                   <span id="voiceLabel" class="sr-only">Dictate</span>
@@ -106,6 +106,5 @@
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./app.js"></script>
-    <script type="module" src="./attachment-paste.js"></script>
   </body>
 </html>
