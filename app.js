@@ -696,7 +696,10 @@ async function checkApi() {
     const response = await fetch(`${API_BASE}/api/health`);
     const payload = await response.json();
     const connected = Boolean(response.ok && payload.aiConfigured);
-    apiStatus.textContent = connected ? 'AI service ready' : 'AI service needs server setup';
+    const researchReady = Boolean(response.ok && payload.researchConfigured);
+    apiStatus.textContent = !connected
+      ? 'AI service needs server setup'
+      : (researchReady ? 'AI + live research ready' : 'AI ready · add SerpApi key for web research');
     apiStatusDot.classList.toggle('connected', connected);
   } catch {
     apiStatus.textContent = 'AI service unavailable';
