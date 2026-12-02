@@ -129,6 +129,32 @@ git push origin main
 
 The public GitHub mirror should also be updated when the Pages frontend is intended to change.
 
+
+## Research and plugin workspace
+
+The interface includes Chat, Research, and Plugins workspaces. The existing managed AI reply path remains on `MANUS_API_URL` and `MANUS_API_KEY`; these integrations do not replace or intercept it.
+
+### GitHub connector
+
+Open **Plugins → GitHub workspace** and enter a GitHub fine-grained personal access token. Use the minimum permissions needed:
+- Metadata: read access (for listing repositories)
+- Contents: read access to inspect files
+- Contents: write access only if you want JARVIS to commit file edits
+
+The token is kept in the browser's `sessionStorage` for the current tab session and is sent to the backend only when you request a GitHub action. It is not stored in the repository or server environment. The file editor asks for confirmation before committing. Revoke the token in GitHub settings when no longer needed.
+
+### Google web research
+
+The Research workspace uses Google Programmable Search Engine (Custom Search JSON API). Configure these **server-side Manus environment variables**:
+- `GOOGLE_CSE_API_KEY`
+- `GOOGLE_CSE_ID`
+
+The API returns search-result titles, snippets and source links. JARVIS does not scrape Google result pages or claim to have read full articles; open each source to verify details. Research remains unavailable until both server variables are configured.
+
+### Extending plugins
+
+The `GET /api/plugins` catalog is the starting registry for additional integrations. Add future connectors as explicit backend routes with narrowly scoped permissions and add their UI controls in `plugins.js`. Never put provider credentials in browser-delivered code.
+
 ## Privacy and safety boundaries
 
 - Conversation text is only sent to the configured AI endpoint when the user requests a reply.
