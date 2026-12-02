@@ -15,8 +15,8 @@ A JARVIS-style reply assistant for messenger conversations. The v0 is a browser 
 
 ## Implementation
 - Plain HTML, CSS, and JavaScript served by Vite for a lightweight, portable prototype.
-- Client-side state holds the current conversation, selected tone, generated reply, voice simulation phase, and context chips.
-- `server.mjs` exposes `POST /api/reply`, validates the request, sends the conversation and context to the managed OpenAI-compatible LLM endpoint using server-only credentials, and returns one reply plus an explanation.
+- Client-side state holds the current conversation, selected tone, generated reply, voice simulation phase, context chips, and image attachments selected for the active turn.
+- `server.mjs` exposes `POST /api/reply`, validates the request and image data URLs, sends the conversation, context, and image content parts to the managed OpenAI-compatible LLM endpoint using server-only credentials, and returns one reply plus an explanation.
 - The browser calls the real API first and falls back to one local demo reply only when the endpoint is unavailable; the app has no messenger send action.
 - `Dockerfile` installs from the lockfile, builds the Vite assets, prunes development dependencies, and starts the same server in production; `/api/health` is the deployment readiness path.
 - GitHub Pages uses project-relative assets and calls the published Manus API through a hostname-specific base URL. The API accepts CORS only from the GitHub Pages origin and the Manus app origin.
@@ -26,6 +26,6 @@ A JARVIS-style reply assistant for messenger conversations. The v0 is a browser 
 ## Project structure
 - `index.html`: application shell and semantic UI regions.
 - `styles.css`: design tokens, responsive layout, motion, and component states.
-- `app.js`: state, seeded multi-turn conversation, simulated voice flow, direct reply generation, and conversation rendering.
+- `app.js`: state, seeded multi-turn conversation, simulated voice flow, attachment previews and image preparation, direct reply generation, and conversation rendering.
 - `public/manus-routes.json`: route manifest.
 - `app.config.ts`: project logo metadata.

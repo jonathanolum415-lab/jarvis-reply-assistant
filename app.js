@@ -5,7 +5,9 @@ const state = {
   explanation: '',
   replyPending: false,
   turns: [],
-  context: []
+  context: [],
+  attachments: [],
+  pendingRequest: null
 };
 
 const modes = ['Professional', 'Friendly', 'Funny', 'Short', 'Apologetic', 'Romantic', 'JARVIS'];
@@ -42,6 +44,9 @@ const incomingInput = $('incomingInput');
 const voiceButton = $('voiceButton');
 const voiceLabel = $('voiceLabel');
 const voiceStatus = $('voiceStatus');
+const attachmentList = $('attachmentList');
+const attachmentButton = $('attachmentButton');
+const attachmentInput = $('attachmentInput');
 const installButton = $('installButton');
 const generatingState = $('generatingState');
 const apiStatus = $('apiStatus');
@@ -54,11 +59,111 @@ const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecogni
 let dictationRecognition = null;
 let dictationActive = false;
 let deferredInstallPrompt = null;
+const MAX_ATTACHMENTS = 4;
+const MAX_IMAGE_EDGE = 2000;
+const MAX_IMAGE_DATA_URL_CHARS = 5_800_000;
+const MAX_TOTAL_ATTACHMENT_CHARS = 8_800_000;
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>'"]/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
   }[character]));
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 1) return 'image';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function createAttachmentId() {
+  return typeof globalThis.crypto?.randomUUID === 'function'
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name || 'that image'}.`));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('That image could not be decoded by this browser.'));
+    image.src = dataUrl;
+  });
+}
+
+async function prepareImageAttachment(file) {
+  const type = String(file.type || '').toLowerCase();
+  const supported = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+  if (!type.startsWith('image/') || type === 'image/svg+xml') throw new Error(`${file.name || 'This file'} is not a supported photo.`);
+  const originalDataUrl = await readAsDataUrl(file);
+  let image;
+  try {
+    image = await loadImage(originalDataUrl);
+  } catch (error) {
+    if (type === 'image/heic' || type === 'image/heif') {
+      throw new Error('This iPhone photo uses HEIC/HEIF, which this browser cannot decode. Export it as JPEG or choose a screenshot, then try again.');
+    }
+    throw error;
+  }
+  const naturalWidth = image.naturalWidth || image.width;
+  const naturalHeight = image.naturalHeight || image.height;
+  const longestEdge = Math.max(naturalWidth, naturalHeight);
+  if (supported.has(type) && longestEdge <= MAX_IMAGE_EDGE && originalDataUrl.length <= MAX_IMAGE_DATA_URL_CHARS) {
+    return { dataUrl: originalDataUrl, type, width: naturalWidth, height: naturalHeight };
+  }
+
+  const scale = Math.min(1, MAX_IMAGE_EDGE / longestEdge);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(naturalHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error(`Could not prepare ${file.name || 'that image'} for analysis.`);
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  let dataUrl = '';
+  for (const quality of [0.88, 0.8, 0.72, 0.62]) {
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+    if (dataUrl.length <= MAX_IMAGE_DATA_URL_CHARS) break;
+  }
+  if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) {
+    throw new Error('That image is still too large after resizing. Choose a smaller photo and try again.');
+  }
+  return { dataUrl, type: 'image/jpeg', width: canvas.width, height: canvas.height };
+}
+
+function renderAttachmentCards(attachments = [], removable = false) {
+  return attachments.map((attachment, index) => {
+    const src = typeof attachment.dataUrl === 'string' ? attachment.dataUrl : '';
+    if (!src) return '';
+    const name = attachment.name || 'Attached image';
+    if (removable) {
+      return `<div class="attachment-card"><img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" /><div class="attachment-card-info"><span class="attachment-card-name">${escapeHtml(name)}</span><span class="attachment-card-size">${escapeHtml(formatBytes(attachment.size))} · ready for JARVIS</span></div><button class="remove-attachment" type="button" data-remove-attachment="${index}" aria-label="Remove ${escapeHtml(name)}" title="Remove attachment">×</button></div>`;
+    }
+    return `<figure class="message-attachment"><img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" loading="lazy" /><figcaption>${escapeHtml(name)}</figcaption></figure>`;
+  }).join('');
+}
+
+function renderAttachmentList() {
+  attachmentList.hidden = state.attachments.length === 0;
+  attachmentList.innerHTML = renderAttachmentCards(state.attachments, true);
+  attachmentButton.setAttribute('aria-label', state.attachments.length ? 'Add another photo' : 'Attach a photo');
+  attachmentButton.title = state.attachments.length ? 'Add another photo' : 'Attach a photo';
+}
+
+function renderConversationAttachments(attachments = []) {
+  return attachments.length ? `<div class="message-attachments">${renderAttachmentCards(attachments)}</div>` : '';
 }
 
 const languageAliases = {
@@ -260,6 +365,7 @@ function renderMessages() {
         <div class="message-avatar ${turn.outgoing ? 'you-avatar' : ''}">${turn.outgoing ? 'Y' : 'J'}</div>
         <div class="message-content">
           <div class="message-author">${escapeHtml(turn.from)}</div>
+          ${renderConversationAttachments(turn.attachments)}
           <div class="message-bubble plain-bubble">${escapeHtml(turn.text)}</div>
           <div class="message-time">${escapeHtml(turn.time)}</div>
         </div>
@@ -299,37 +405,111 @@ function renderModes() {
 function renderContext() {
   contextChips.innerHTML = state.context.map(item => `<span class="context-chip">${escapeHtml(item)}</span>`).join('');
   contextSummary.textContent = state.incoming
-    ? 'JARVIS is using the messages in this conversation to understand the current request.'
+    ? (state.attachments.length
+      ? 'JARVIS will use the attached image(s) and this conversation to understand the current request.'
+      : 'JARVIS is using the messages in this conversation to understand the current request.')
     : 'Your conversation context will appear here as you add messages.';
   $('turnCount').textContent = `${state.turns.length} turns in working memory`;
+}
+
+function apiTurns() {
+  return state.turns.map(turn => ({
+    from: turn.from,
+    text: turn.text,
+    assistant: Boolean(turn.assistant),
+    attachments: Array.isArray(turn.attachments)
+      ? turn.attachments.map(({ name, type }) => ({ name, type }))
+      : []
+  }));
+}
+
+function discardPendingRequest() {
+  const pending = state.pendingRequest;
+  if (!pending) return;
+  const turnIndex = state.turns.indexOf(pending.turn);
+  if (turnIndex >= 0) state.turns.splice(turnIndex, 1);
+  const contextIndex = state.context.indexOf(pending.contextSignal);
+  if (contextIndex >= 0) state.context.splice(contextIndex, 1);
+  state.pendingRequest = null;
+}
+
+async function handleAttachmentSelection(files) {
+  const candidates = Array.from(files || []);
+  if (!candidates.length) return;
+  if (state.attachments.length >= MAX_ATTACHMENTS) {
+    showToast(`You can attach up to ${MAX_ATTACHMENTS} photos per request.`);
+    attachmentInput.value = '';
+    return;
+  }
+
+  let totalChars = state.attachments.reduce((total, attachment) => total + attachment.dataUrl.length, 0);
+  for (const file of candidates.slice(0, MAX_ATTACHMENTS - state.attachments.length)) {
+    try {
+      const prepared = await prepareImageAttachment(file);
+      if (totalChars + prepared.dataUrl.length > MAX_TOTAL_ATTACHMENT_CHARS) {
+        throw new Error('Those images are too large together. Remove one and try again.');
+      }
+      state.attachments.push({
+        id: createAttachmentId(),
+        name: file.name || 'Attached image',
+        size: file.size,
+        ...prepared
+      });
+      totalChars += prepared.dataUrl.length;
+    } catch (error) {
+      showToast(error.message || `Could not add ${file.name || 'that image'}.`);
+    }
+  }
+  if (candidates.length > MAX_ATTACHMENTS - state.attachments.length) {
+    showToast(`You can attach up to ${MAX_ATTACHMENTS} photos per request.`);
+  }
+  attachmentInput.value = '';
+  renderAttachmentList();
+  renderContext();
 }
 
 async function generate() {
   if (state.replyPending) return '';
   const text = incomingInput.value.trim();
-  if (!text) {
-    showToast('Add an incoming message or use voice input first');
+  let attachments = state.attachments.slice();
+  if (!text && !attachments.length) {
+    showToast('Add an incoming message, photo, or use voice input first');
     incomingInput.focus();
     return '';
   }
 
-  state.incoming = text;
-  state.turns.push({ from: 'Pasted message', text, time: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date()) });
-  state.context.unshift(`latest ask: ${text.slice(0, 28)}${text.length > 28 ? '…' : ''}`);
+  const requestText = text || 'Please analyze the attached image(s).';
+  const requestKey = `${text}\u0000${attachments.map(attachment => attachment.id).join('|')}`;
+  if (state.pendingRequest?.key === requestKey) {
+    attachments = state.pendingRequest.attachments;
+  } else {
+    discardPendingRequest();
+    const turnAttachments = attachments.map(({ id, name, size, type, dataUrl }) => ({ id, name, size, type, dataUrl }));
+    const contextSignal = attachments.length
+      ? `attached ${attachments.length} image${attachments.length === 1 ? '' : 's'}`
+      : `latest ask: ${requestText.slice(0, 28)}${requestText.length > 28 ? '…' : ''}`;
+    const turn = { from: 'Pasted message', text: requestText, attachments: turnAttachments, time: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date()) };
+    state.turns.push(turn);
+    state.context.unshift(contextSignal);
+    state.pendingRequest = { key: requestKey, turn, contextSignal, requestText, attachments };
+  }
+  state.incoming = requestText;
   state.replyPending = true;
   renderMessages();
   renderContext();
   generatingState.textContent = 'calling managed AI…';
   $('generateButton').disabled = true;
+  attachmentButton.disabled = true;
   try {
     const response = await fetch(`${API_BASE}/api/reply`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: text,
+        message: requestText,
         mode: state.mode,
-        turns: state.turns,
-        context: state.context
+        turns: apiTurns(),
+        context: state.context,
+        attachments: attachments.map(({ name, type, dataUrl }) => ({ name, type, dataUrl }))
       })
     });
     const payload = await response.json();
@@ -338,6 +518,13 @@ async function generate() {
     const reply = typeof payload.reply === 'string' ? payload.reply.trim() : '';
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
     state.turns.push({ from: 'JARVIS', text: reply, time: 'now', assistant: true });
+    state.pendingRequest = null;
+    state.attachments = [];
+    attachmentInput.value = '';
+    incomingInput.value = '';
+    incomingInput.dispatchEvent(new Event('input'));
+    renderAttachmentList();
+    renderContext();
     generatingState.textContent = 'live AI response';
     showToast('JARVIS reply ready');
   } catch (error) {
@@ -348,6 +535,7 @@ async function generate() {
     state.replyPending = false;
     renderMessages();
     $('generateButton').disabled = false;
+    attachmentButton.disabled = false;
   }
 
   return state.turns.findLast(turn => turn.assistant)?.text || '';
@@ -484,6 +672,17 @@ function setupPwa() {
 }
 
 $('generateButton').addEventListener('click', () => generate());
+attachmentButton.addEventListener('click', () => {
+  if (!state.replyPending) attachmentInput.click();
+});
+attachmentInput.addEventListener('change', () => handleAttachmentSelection(attachmentInput.files));
+attachmentList.addEventListener('click', event => {
+  const button = event.target.closest('[data-remove-attachment]');
+  if (!button) return;
+  state.attachments.splice(Number(button.dataset.removeAttachment), 1);
+  renderAttachmentList();
+  renderContext();
+});
 messageStream.addEventListener('click', event => {
   const button = event.target.closest('[data-copy-code]');
   if (button) copyCode(button);
@@ -510,13 +709,18 @@ $('newThreadButton').addEventListener('click', () => {
   state.incoming = '';
   state.replyPending = false;
   state.explanation = '';
+  state.pendingRequest = null;
+  state.attachments = [];
+  attachmentInput.value = '';
   incomingInput.value = '';
+  renderAttachmentList();
   renderMessages();
   renderContext();
   generatingState.textContent = 'new thread';
   showToast('New empty thread ready');
 });
 setupPwa();
+renderAttachmentList();
 renderMessages();
 renderModes();
 renderContext();

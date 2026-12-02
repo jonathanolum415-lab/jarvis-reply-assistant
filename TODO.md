@@ -23,6 +23,13 @@
 - Show the generated reply directly in the conversation.
 - Do not connect to or send messages through WhatsApp or other messenger services.
 
+## [x] Analyze user-provided image attachments
+- Let the user select one or more supported photos from the composer and see a thumbnail, filename, and remove control before sending.
+- Preserve the selected media in the outgoing conversation turn and allow a request with an attachment even when the text prompt is empty.
+- Resize oversized phone images in the browser and send the resulting image data to the server without exposing server credentials.
+- Validate image attachments on the server and forward them to the managed AI as multimodal `image_url` content parts alongside the user's instruction.
+- Keep ordinary text-only replies working exactly as before and show a useful error without losing the pending attachment when media analysis fails.
+
 ## [x] Deliver simulated voice input
 - Provide a voice control with listening, processing, and transcribed-message states.
 - Show the simulated transcript in the composer and make it available for reply generation.

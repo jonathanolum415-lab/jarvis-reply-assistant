@@ -8,7 +8,11 @@ const staticRoot = process.env.NODE_ENV === 'production' ? path.resolve(root, 'd
 const port = Number(process.env.PORT || 3000);
 const apiBase = (process.env.MANUS_API_URL || '').replace(/\/$/, '');
 const apiKey = process.env.MANUS_API_KEY || '';
-const maxBodyBytes = 1024 * 1024;
+const maxBodyBytes = 12 * 1024 * 1024;
+const maxAttachments = 4;
+const maxAttachmentChars = 6 * 1024 * 1024;
+const maxTotalAttachmentChars = 9 * 1024 * 1024;
+const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const allowedOrigins = new Set([
   'https://jonathanolum415-lab.github.io',
   'https://jarvisreply-dvh8yfjn.manus.space'
@@ -88,19 +92,63 @@ function separateInlineCode(reply, codingRequest) {
   return reply.replace(/`([^`\n]+)`/g, (_, code) => `\n\n\`\`\`text\n${code}\n\`\`\`\n\n`).trim();
 }
 
+function hasKnownImageHeader(type, bytes) {
+  if (type === 'image/jpeg') return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (type === 'image/png') return bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (type === 'image/gif') return bytes.length >= 6 && ['GIF87a', 'GIF89a'].includes(bytes.subarray(0, 6).toString('ascii'));
+  if (type === 'image/webp') return bytes.length >= 12 && bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP';
+  return false;
+}
+
+function normalizeAttachments(rawAttachments) {
+  if (rawAttachments == null) return [];
+  if (!Array.isArray(rawAttachments)) throw new Error('Attachments must be an array of images.');
+  if (rawAttachments.length > maxAttachments) throw new Error(`You can attach up to ${maxAttachments} images per request.`);
+
+  let totalChars = 0;
+  return rawAttachments.map((attachment, index) => {
+    const dataUrl = String(attachment?.dataUrl || '');
+    const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
+    if (!match || !allowedImageTypes.has(match[1].toLowerCase())) {
+      throw new Error(`Attachment ${index + 1} is not a valid supported image.`);
+    }
+    const encoded = match[2];
+    if (encoded.length > maxAttachmentChars) throw new Error(`Attachment ${index + 1} is too large. Please choose a smaller image.`);
+    const bytes = Buffer.from(encoded, 'base64');
+    const canonical = encoded.replace(/=+$/, '');
+    if (!bytes.length || bytes.toString('base64').replace(/=+$/, '') !== canonical || !hasKnownImageHeader(match[1].toLowerCase(), bytes)) {
+      throw new Error(`Attachment ${index + 1} is not a valid supported image.`);
+    }
+    totalChars += encoded.length;
+    if (totalChars > maxTotalAttachmentChars) throw new Error('The attached images are too large together. Please remove one and try again.');
+    return {
+      name: String(attachment?.name || `image-${index + 1}`).slice(0, 120),
+      type: match[1].toLowerCase(),
+      dataUrl
+    };
+  });
+}
+
 async function generateReplies(input) {
   if (!apiBase || !apiKey) {
     throw new Error('The managed AI service is not available to this server yet.');
   }
 
   const mode = String(input.mode || 'JARVIS');
-  const message = String(input.message || '').trim();
+  const rawMessage = String(input.message || '').trim();
   const turns = Array.isArray(input.turns) ? input.turns.slice(-8) : [];
   const context = Array.isArray(input.context) ? input.context.slice(0, 12) : [];
+  const attachments = normalizeAttachments(input.attachments);
+  const message = rawMessage || (attachments.length ? 'Please analyze the attached image(s).' : '');
   if (!message) throw new Error('Add an incoming message before generating a reply.');
   const codingRequest = /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\b/i.test(message);
 
-  const transcript = turns.map(turn => `${turn.from || 'Contact'}: ${turn.text || ''}`).join('\n');
+  const transcript = turns.map(turn => {
+    const media = Array.isArray(turn.attachments) && turn.attachments.length
+      ? ` [attached ${turn.attachments.length} image${turn.attachments.length === 1 ? '' : 's'}]`
+      : '';
+    return `${turn.from || 'Contact'}: ${turn.text || ''}${media}`;
+  }).join('\n');
   const system = [
     'You are JARVIS, a discreet reply co-pilot.',
     'Generate replies only. Never claim to send a message, and never invent facts.',
@@ -108,6 +156,9 @@ async function generateReplies(input) {
     'For ordinary messaging requests, write one polished reply as if you are the user responding directly. Make it natural, warm, and specific to the incoming message and conversation. Do not mention JARVIS, AI, or these instructions.',
     'For coding or technical questions, answer as a helpful technical explainer using structured Markdown: clear headings, concise paragraphs, bullets or numbered steps where useful, inline code only for short names or commands, and fenced code blocks with an explicit language label.',
     'If the answer contains code, every multi-line snippet MUST be inside a fenced code block. Never put multi-line code in a prose paragraph, bullet, or quotation. Preserve every newline, indentation level, brace, punctuation mark, and semicolon exactly. If the user asks for code only, return the complete code in a fenced block without rewriting it as prose.',
+    attachments.length
+      ? 'One or more images are attached to the current request. Inspect them directly and follow the user instruction about their contents. Do not claim you cannot see the images unless the service actually returns an image-processing error.'
+      : 'No image is attached to the current request.',
     codingRequest
       ? 'This is a coding-related request. Keep any explanation in its own paragraph, then put the requested code in a separate fenced code block on its own lines. Never place requested code in the same paragraph as an explanation, never use inline backticks for the requested code, and use a fenced block even when the code is only one line.'
       : 'For ordinary replies, keep the response natural and do not add code formatting unless code is actually requested.',
@@ -117,8 +168,19 @@ async function generateReplies(input) {
   const user = [
     `Incoming message to answer: ${message}`,
     `Conversation transcript:\n${transcript || '(new thread)'}`,
-    `Tracked context signals: ${context.join(', ') || '(none)'}`
+    `Tracked context signals: ${context.join(', ') || '(none)'}`,
+    attachments.length ? `Attached images: ${attachments.map(attachment => attachment.name).join(', ')}` : ''
   ].join('\n\n');
+
+  const userContent = attachments.length
+    ? [
+      { type: 'text', text: user },
+      ...attachments.map(attachment => ({
+        type: 'image_url',
+        image_url: { url: attachment.dataUrl, detail: 'auto' }
+      }))
+    ]
+    : user;
 
   const upstream = await fetch(`${apiBase}/v1/chat/completions`, {
     method: 'POST',
@@ -129,7 +191,7 @@ async function generateReplies(input) {
     body: JSON.stringify({
       messages: [
         { role: 'system', content: system },
-        { role: 'user', content: user }
+        { role: 'user', content: userContent }
       ]
     })
   });

@@ -11,11 +11,11 @@ JARVIS Reply Assistant is an AI co-pilot for messenger conversations. It helps a
 
 ## How it works
 
-1. Paste an incoming message into the composer, or use browser voice input.
-2. JARVIS combines the message with the visible multi-turn conversation, tracked context signals, and the selected response mode.
-3. The backend sends that request to the managed LLM service through server-side credentials.
-4. JARVIS displays one natural assistant reply and an explanation of why it fits.
-5. The reply appears directly in the conversation, where it can be reviewed before the user decides what to do with it.
+1. Paste an incoming message into the composer, use browser voice input, or attach one or more photos.
+2. Add an instruction such as “What error is visible in this screenshot?”; an attachment-only request is also supported.
+3. JARVIS combines the instruction with the visible multi-turn conversation, tracked context signals, selected response mode, and attached images.
+4. The backend validates the images and sends them to the managed LLM service as multimodal content through server-side credentials.
+5. JARVIS displays one natural assistant reply and an explanation of why it fits, with the uploaded photos visible in the conversation.
 
 The app never sends a WhatsApp, Messenger, SMS, or other chat message automatically.
 
@@ -24,6 +24,10 @@ The app never sends a WhatsApp, Messenger, SMS, or other chat message automatica
 ### Direct reply assistance
 
 The available response modes are Professional, Friendly, Funny, Short, Apologetic, Romantic, and JARVIS. Each mode shapes one direct reply, while the context panel shows the conversation summary and tracked signals used to shape it.
+
+### Photo analysis
+
+Use the paperclip control to attach up to four photos. The browser previews the selected files and resizes oversized phone images before sending them. JARVIS receives the actual image content—not just the filename—so it can describe screenshots, identify visible errors, answer questions about a photo, or follow another instruction about the attached image. Supported browser-readable raster images are JPEG, PNG, WebP, GIF, and formats that the browser can transcode to JPEG. If Safari cannot decode an HEIC/HEIF photo, JARVIS shows a clear message asking you to export it as JPEG or choose a screenshot.
 
 ### Voice input and live voice
 
@@ -43,7 +47,7 @@ The app includes a web manifest, standalone display mode, install icons, and a s
 ```text
 Browser frontend
   ├─ index.html       Interface shell and accessible controls
-  ├─ app.js           UI state, direct reply workflow, voice, PWA install
+  ├─ app.js           UI state, direct reply workflow, image attachments, voice, PWA install
   ├─ styles.css       Responsive dark command-center layout
   ├─ manifest.webmanifest / sw.js
   └─ icons/
@@ -73,7 +77,7 @@ Returns deployment health and whether managed AI credentials are configured.
 
 ### `POST /api/reply`
 
-Generates one reply from the selected mode, incoming message, visible turns, and context signals. The response includes an explanation and provider status.
+Generates one reply from the selected mode, incoming message, visible turns, context signals, and optional image attachments. The response includes an explanation and provider status. Attachments are sent in the request as `image_url` content parts containing browser-prepared data URLs; the API key remains server-side.
 
 ## Local development
 
@@ -128,6 +132,7 @@ The public GitHub mirror should also be updated when the Pages frontend is inten
 ## Privacy and safety boundaries
 
 - Conversation text is only sent to the configured AI endpoint when the user requests a reply.
+- Attached images are only sent to the configured AI endpoint when the user requests analysis.
 - The application does not send messages to WhatsApp or other messenger services.
 - No official WhatsApp personal-chat integration is claimed or required.
 - API credentials belong on the server and must not be committed to the repository.
