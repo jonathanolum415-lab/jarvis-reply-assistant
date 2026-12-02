@@ -429,7 +429,7 @@ function renderMessages() {
         ? `<section class="message-sources" aria-label="Web sources"><div class="message-sources-heading">WEB SOURCES <span>${turn.sources.length} references</span></div>${turn.sources.map(source=>`
           <a class="message-source" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">
             <span class="source-number">[${escapeHtml(source.number)}]</span>
-            <span class="source-copy"><strong>${escapeHtml(source.title)}</strong><small>${escapeHtml(source.site||source.date||"Google Search")}</small></span>
+            <span class="source-copy"><strong>${escapeHtml(source.title)}</strong><small>${escapeHtml(source.site||source.date||"Web source")}</small></span>
             <span class="source-open" aria-hidden="true">↗</span>
           </a>`).join("")}</section>`
         : turn.researchStatus==="unavailable"
