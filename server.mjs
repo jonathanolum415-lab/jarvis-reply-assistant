@@ -190,11 +190,11 @@ async function generateReplies(input) {
   const attachments = normalizeAttachments(input.attachments);
   const message = rawMessage || (attachments.length ? "Please analyze the attached image(s)." : "");
   if (!message) throw new Error("Add an incoming message before generating a reply.");
-  const codingRequest = /\\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\\b/i.test(message);
+  const codingRequest = /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\b/i.test(message);
   const transcript = turns.map(turn => {
     const media = Array.isArray(turn.attachments) && turn.attachments.length ? ` [attached ${turn.attachments.length} image${turn.attachments.length === 1 ? "" : "s"}]` : "";
     return `${turn.from || "Contact"}: ${turn.text || ""}${media}`;
-  }).join("\\n");
+  }).join("\n");
   const system = [
     "You are JARVIS, a discreet and capable AI assistant. Answer the user's actual question. Never claim to send a message, and never invent facts.",
     `Selected response mode: ${mode}. Match that tone while staying natural and concise.`,
@@ -205,10 +205,10 @@ async function generateReplies(input) {
   ].join(" ");
   const user = [
     `Incoming message to answer: ${message}`,
-    `Conversation transcript:\\n${transcript || "(new thread)"}`,
+    `Conversation transcript:\n${transcript || "(new thread)"}`,
     `Tracked context signals: ${context.join(", ") || "(none)"}`,
     attachments.length ? `Attached images: ${attachments.map(x => x.name).join(", ")}` : ""
-  ].join("\\n\\n");
+  ].join("\n\n");
   const userContent = attachments.length
     ? [{ type: "text", text: user }, ...attachments.map(x => ({ type: "image_url", image_url: { url: x.dataUrl, detail: "auto" } }))]
     : user;
@@ -269,7 +269,7 @@ async function searchBrave(query) {
     snippet: String(item.description || "").replace(/<[^>]*>/g, "").slice(0, 1400),
     site: String(item.profile?.long_name || item.meta_url?.hostname || "").slice(0, 180),
     date: String(item.page_age || "").slice(0, 80)
-  })).filter(item => /^https?:\\/\\//i.test(item.url));
+  })).filter(item => /^https?:\/\//i.test(item.url));
 
   return { query: q, sources, provider: "Brave Search" };
 }
