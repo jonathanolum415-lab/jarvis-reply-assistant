@@ -367,7 +367,8 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         aiConfigured: Boolean(apiBase && apiKey),
         visionConfigured: Boolean(apiBase && apiKey && visionModel),
-        visionModel: apiBase && apiKey ? visionModel : null,\n        researchConfigured: Boolean(process.env.SERPAPI_API_KEY || (process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_ID)),
+        visionModel: apiBase && apiKey ? visionModel : null,
+        researchConfigured: Boolean(process.env.SERPAPI_API_KEY || (process.env.GOOGLE_CSE_API_KEY && process.env.GOOGLE_CSE_ID)),
       });
       return;
     }
