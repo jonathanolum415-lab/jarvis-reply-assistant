@@ -10,7 +10,7 @@ const state = {
   pendingRequest: null
 };
 
-const modes = ['Professional', 'Friendly', 'Funny', 'Short', 'Apologetic', 'Romantic', 'JARVIS'];
+const modes = ['Professional', 'Friendly', 'Funny', 'Short', 'Apologetic', 'Romantic', 'Research', 'JARVIS'];
 const $ = id => document.getElementById(id);
 const themeToggle = $('themeToggle');
 const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -164,6 +164,17 @@ function renderAttachmentList() {
 
 function renderConversationAttachments(attachments = []) {
   return attachments.length ? `<div class="message-attachments">${renderAttachmentCards(attachments)}</div>` : '';
+}
+
+function renderResearchSources(sources = []) {
+  if (!Array.isArray(sources) || !sources.length) return '';
+  const items = sources.map(source => {
+    const title = escapeHtml(source.title || source.url || 'Research source');
+    const url = escapeHtml(source.url || '');
+    const domain = escapeHtml(source.domain || source.url || '');
+    return url ? `<li><a href="${url}" target="_blank" rel="noreferrer noopener">${title}</a><span>${domain}</span></li>` : '';
+  }).join('');
+  return items ? `<div class="research-sources"><strong>Research sources</strong><ul>${items}</ul></div>` : '';
 }
 
 const languageAliases = {
@@ -355,6 +366,7 @@ function renderMessages() {
           <div class="message-content">
             <div class="message-author">JARVIS <span>assistant</span></div>
             <div class="message-bubble assistant-bubble">${renderMarkdown(turn.text)}</div>
+            ${renderResearchSources(turn.sources)}
             <div class="message-time">${escapeHtml(turn.time)}</div>
           </div>
         </div>
@@ -517,7 +529,7 @@ async function generate() {
     state.explanation = payload.explanation || '';
     const reply = typeof payload.reply === 'string' ? payload.reply.trim() : '';
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
-    state.turns.push({ from: 'JARVIS', text: reply, time: 'now', assistant: true });
+    state.turns.push({ from: 'JARVIS', text: reply, time: 'now', assistant: true, sources: Array.isArray(payload.sources) ? payload.sources : [] });
     state.pendingRequest = null;
     state.attachments = [];
     attachmentInput.value = '';

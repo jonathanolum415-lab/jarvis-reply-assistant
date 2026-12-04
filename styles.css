@@ -134,6 +134,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .code-token.code-number { color: #d7a9f7; }
 .code-token.code-keyword { color: #78c9ff; }
 .message-time { margin-top: 5px; color: var(--wa-muted); text-align: right; font: 8px var(--mono); }
+.research-sources { margin-top: 8px; padding: 9px 11px; border: 1px solid var(--wa-border); border-radius: 10px; background: color-mix(in srgb, var(--wa-panel) 86%, transparent); color: var(--wa-secondary-text); font-size: 11px; }
+.research-sources strong { display: block; margin-bottom: 5px; color: var(--wa-strong-text); font: 600 10px var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+.research-sources ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.research-sources li { display: grid; gap: 1px; min-width: 0; }
+.research-sources a { overflow: hidden; color: var(--wa-accent); text-overflow: ellipsis; white-space: nowrap; }
+.research-sources span { overflow: hidden; color: var(--wa-muted); font: 9px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .typing-message { align-self: flex-start !important; padding: 10px 13px; }
 .typing-message .message-author { margin: 0; }
 .typing-indicator { display: flex; gap: 4px; height: 13px; align-items: center; }

@@ -141,7 +141,11 @@ async function generateReplies(input) {
   const attachments = normalizeAttachments(input.attachments);
   const message = rawMessage || (attachments.length ? 'Please analyze the attached image(s).' : '');
   if (!message) throw new Error('Add an incoming message before generating a reply.');
-  const codingRequest = /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\b/i.test(message);
+  const researchRequested = mode.toLowerCase() === 'research';
+  const codingRequest = (researchRequested
+    ? /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement)\b/i
+    : /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\b/i).test(message);
+  const researchSources = [];
 
   const transcript = turns.map(turn => {
     const media = Array.isArray(turn.attachments) && turn.attachments.length
@@ -159,6 +163,9 @@ async function generateReplies(input) {
     attachments.length
       ? 'One or more images are attached to the current request. Inspect them directly and follow the user instruction about their contents. Do not claim you cannot see the images unless the service actually returns an image-processing error.'
       : 'No image is attached to the current request.',
+    researchRequested
+      ? 'Research mode is active. Produce a self-contained research synthesis using your knowledge and the supplied conversation context. Clearly separate confirmed findings from uncertainty, include relevant dates when known, and never tell the user to search Google or another search engine. Do not invent citations, browsing activity, or sources.'
+      : 'Research mode is not active.',
     codingRequest
       ? 'This is a coding-related request. Keep any explanation in its own paragraph, then put the requested code in a separate fenced code block on its own lines. Never place requested code in the same paragraph as an explanation, never use inline backticks for the requested code, and use a fenced block even when the code is only one line.'
       : 'For ordinary replies, keep the response natural and do not add code formatting unless code is actually requested.',
@@ -169,7 +176,10 @@ async function generateReplies(input) {
     `Incoming message to answer: ${message}`,
     `Conversation transcript:\n${transcript || '(new thread)'}`,
     `Tracked context signals: ${context.join(', ') || '(none)'}`,
-    attachments.length ? `Attached images: ${attachments.map(attachment => attachment.name).join(', ')}` : ''
+    attachments.length ? `Attached images: ${attachments.map(attachment => attachment.name).join(', ')}` : '',
+    researchRequested
+      ? 'Research instruction: keep the full research process and answer inside JARVIS. Do not redirect the user to an external search engine.'
+      : ''
   ].join('\n\n');
 
   const userContent = attachments.length
@@ -212,7 +222,7 @@ async function generateReplies(input) {
   if (!parsed.reply || parsed.reply.length < 2) {
     throw new Error('The AI service returned no usable reply.');
   }
-  return { ...parsed, provider: 'managed-llm' };
+  return { ...parsed, sources: researchSources, provider: 'managed-llm' };
 }
 
 async function serveStatic(req, res, pathname) {

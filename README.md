@@ -23,7 +23,9 @@ The app never sends a WhatsApp, Messenger, SMS, or other chat message automatica
 
 ### Direct reply assistance
 
-The available response modes are Professional, Friendly, Funny, Short, Apologetic, Romantic, and JARVIS. Each mode shapes one direct reply, while the context panel shows the conversation summary and tracked signals used to shape it.
+The available response modes are Professional, Friendly, Funny, Short, Apologetic, Romantic, Research, and JARVIS. Each mode shapes one direct reply, while the context panel shows the conversation summary and tracked signals used to shape it.
+
+Research mode keeps the question-and-answer process inside JARVIS. It asks the configured managed AI for a structured, self-contained research synthesis and explicitly prevents the assistant from redirecting the user to Google or another search engine. If a question depends on live facts beyond the model's knowledge, the response is expected to state that uncertainty rather than invent browsing or citations.
 
 ### Photo analysis
 
@@ -47,7 +49,7 @@ The app includes a web manifest, standalone display mode, install icons, and a s
 ```text
 Browser frontend
   ├─ index.html       Interface shell and accessible controls
-  ├─ app.js           UI state, direct reply workflow, image attachments, voice, PWA install
+  ├─ app.js           UI state, reply and Research workflows, image attachments, voice, PWA install
   ├─ styles.css       Responsive dark command-center layout
   ├─ manifest.webmanifest / sw.js
   └─ icons/
@@ -77,7 +79,7 @@ Returns deployment health and whether managed AI credentials are configured.
 
 ### `POST /api/reply`
 
-Generates one reply from the selected mode, incoming message, visible turns, context signals, and optional image attachments. The response includes an explanation and provider status. Attachments are sent in the request as `image_url` content parts containing browser-prepared data URLs; the API key remains server-side.
+Generates one reply from the selected mode, incoming message, visible turns, context signals, and optional image attachments. Research mode is handled by the same endpoint and stays in the JARVIS conversation rather than navigating to Google. The response includes an explanation and provider status. Attachments are sent in the request as `image_url` content parts containing browser-prepared data URLs; the API key remains server-side.
 
 ## Local development
 
