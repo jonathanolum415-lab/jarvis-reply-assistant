@@ -10,7 +10,7 @@ const state = {
   pendingRequest: null
 };
 
-const modes = ['Professional', 'Friendly', 'Funny', 'Short', 'Apologetic', 'Romantic', 'Research', 'JARVIS'];
+const modes = ['Professional', 'Friendly', 'Funny', 'Short', 'Apologetic', 'Romantic', 'JARVIS'];
 const $ = id => document.getElementById(id);
 const themeToggle = $('themeToggle');
 const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -143,6 +143,64 @@ async function prepareImageAttachment(file) {
   return { dataUrl, type: 'image/jpeg', width: canvas.width, height: canvas.height };
 }
 
+
+async function prepareVideoFrames(file, maxFrames = 4) {
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  video.muted = true;
+  video.playsInline = true;
+  video.src = objectUrl;
+  try {
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = resolve;
+      video.onerror = () => reject(new Error('This video could not be opened by the browser.'));
+    });
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      throw new Error('This video has no readable duration.');
+    }
+    const width = video.videoWidth || 0;
+    const height = video.videoHeight || 0;
+    if (!width || !height) throw new Error('This video has no readable picture frames.');
+    const scale = Math.min(1, 1280 / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare this video for visual analysis.');
+    const fractions = video.duration < 2
+      ? [0.1, 0.5, 0.9].slice(0, maxFrames)
+      : [0.08, 0.33, 0.66, 0.92].slice(0, maxFrames);
+    const frames = [];
+    for (let i = 0; i < fractions.length; i += 1) {
+      const target = Math.min(Math.max(0, video.duration - 0.05), video.duration * fractions[i]);
+      await new Promise((resolve, reject) => {
+        video.onseeked = resolve;
+        video.onerror = () => reject(new Error('Could not read a frame from this video.'));
+        video.currentTime = target;
+      });
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      if (dataUrl.length > 2_200_000) {
+        throw new Error('A video frame is too large to send. Try a shorter or lower-resolution video.');
+      }
+      frames.push({
+        dataUrl,
+        type: 'image/jpeg',
+        width: canvas.width,
+        height: canvas.height,
+        frameNumber: i + 1
+      });
+    }
+    return frames;
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 function renderAttachmentCards(attachments = [], removable = false) {
   return attachments.map((attachment, index) => {
     const src = typeof attachment.dataUrl === 'string' ? attachment.dataUrl : '';
@@ -164,17 +222,6 @@ function renderAttachmentList() {
 
 function renderConversationAttachments(attachments = []) {
   return attachments.length ? `<div class="message-attachments">${renderAttachmentCards(attachments)}</div>` : '';
-}
-
-function renderResearchSources(sources = []) {
-  if (!Array.isArray(sources) || !sources.length) return '';
-  const items = sources.map(source => {
-    const title = escapeHtml(source.title || source.url || 'Research source');
-    const url = escapeHtml(source.url || '');
-    const domain = escapeHtml(source.domain || source.url || '');
-    return url ? `<li><a href="${url}" target="_blank" rel="noreferrer noopener">${title}</a><span>${domain}</span></li>` : '';
-  }).join('');
-  return items ? `<div class="research-sources"><strong>Research sources</strong><ul>${items}</ul></div>` : '';
 }
 
 const languageAliases = {
@@ -357,44 +404,70 @@ function renderMarkdown(text) {
   return html || '<p></p>';
 }
 
+function renderBrowserSidebar(query, sources = [], status = "Searching the web…") {
+  const panel = $("browserSidebar");
+  if (!panel) return;
+  panel.hidden = false;
+  $("browserQuery").textContent = query ? `Searching for: ${query}` : "Web search";
+  $("browserSidebarStatus").textContent = status;
+  $("browserLiveDot").classList.toggle("active", /searching|researching/i.test(status));
+  $("browserSidebarResults").innerHTML = sources.length
+    ? sources.map((source, index) => `
+      <article class="browser-result">
+        <span class="browser-result-number">SOURCE ${escapeHtml(source.number || index + 1)}</span>
+        <a href="${escapeHtml(source.url || "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title || "Untitled result")}</a>
+        <p>${escapeHtml(source.snippet || source.description || "Open this source to read more.")}</p>
+        <small>${escapeHtml(source.site || source.date || "Web result")}</small>
+      </article>`).join("")
+    : '<p class="browser-empty">JARVIS is gathering useful pages. Results will appear here while your conversation stays open.</p>';
+}
+
 function renderMessages() {
-  const messages = state.turns.map(turn => {
-    if (turn.assistant) {
+  const messages=state.turns.map(turn=>{
+    if(turn.assistant){
+      const sources=Array.isArray(turn.sources)&&turn.sources.length
+        ? `<section class="message-sources" aria-label="Web sources"><div class="message-sources-heading">WEB SOURCES <span>${turn.sources.length} references</span></div>${turn.sources.map(source=>`
+          <a class="message-source" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">
+            <span class="source-number">[${escapeHtml(source.number)}]</span>
+            <span class="source-copy"><strong>${escapeHtml(source.title)}</strong><small>${escapeHtml(source.site||source.date||"Web source")}</small></span>
+            <span class="source-open" aria-hidden="true">↗</span>
+          </a>`).join("")}</section>`
+        : turn.researchStatus==="unavailable"
+          ? '<div class="research-inline-note">Live research was unavailable for this reply. JARVIS answered using its AI model.</div>'
+          : "";
       return `
         <div class="message assistant-message">
           <div class="message-avatar assistant-avatar">J</div>
           <div class="message-content">
-            <div class="message-author">JARVIS <span>assistant</span></div>
+            <div class="message-author">JARVIS <span>assistant${turn.sources?.length?" · AI + web research":""}</span></div>
             <div class="message-bubble assistant-bubble">${renderMarkdown(turn.text)}</div>
-            ${renderResearchSources(turn.sources)}
+            ${sources}
+            ${turn.researchStatus==="synthesis-failed"?'<div class="research-inline-note">JARVIS kept its original answer. The final web synthesis was unavailable, but the source links are shown above.</div>':""}
             <div class="message-time">${escapeHtml(turn.time)}</div>
           </div>
-        </div>
-      `;
+        </div>`;
     }
     return `
-      <div class="message ${turn.outgoing ? 'outgoing' : ''}">
-        <div class="message-avatar ${turn.outgoing ? 'you-avatar' : ''}">${turn.outgoing ? 'Y' : 'J'}</div>
+      <div class="message ${turn.outgoing?"outgoing":""}">
+        <div class="message-avatar ${turn.outgoing?"you-avatar":""}">${turn.outgoing?"Y":"J"}</div>
         <div class="message-content">
           <div class="message-author">${escapeHtml(turn.from)}</div>
           ${renderConversationAttachments(turn.attachments)}
           <div class="message-bubble plain-bubble">${escapeHtml(turn.text)}</div>
           <div class="message-time">${escapeHtml(turn.time)}</div>
         </div>
-      </div>
-    `;
-  }).join('');
-  const typing = state.replyPending ? `
-    <div class="message assistant-message typing-message" aria-label="JARVIS is typing">
+      </div>`;
+  }).join("");
+  const typing=state.replyPending?`
+    <div class="message assistant-message typing-message" aria-label="JARVIS is thinking and researching">
       <div class="message-avatar assistant-avatar">J</div>
       <div class="message-content">
-        <div class="message-author">JARVIS <span>thinking</span></div>
+        <div class="message-author">JARVIS <span class="live-research-label">AI + WEB RESEARCH</span></div>
         <div class="typing-indicator"><i></i><i></i><i></i></div>
       </div>
-    </div>
-  ` : '';
-  messageStream.innerHTML = messages + typing;
-  messageStream.scrollTop = messageStream.scrollHeight;
+    </div>`:"";
+  messageStream.innerHTML=messages+typing;
+  messageStream.scrollTop=messageStream.scrollHeight;
 }
 
 function renderModes() {
@@ -448,38 +521,62 @@ function discardPendingRequest() {
 async function handleAttachmentSelection(files) {
   const candidates = Array.from(files || []);
   if (!candidates.length) return;
-  if (state.attachments.length >= MAX_ATTACHMENTS) {
-    showToast(`You can attach up to ${MAX_ATTACHMENTS} photos per request.`);
+  let available = MAX_ATTACHMENTS - state.attachments.length;
+  if (available <= 0) {
+    showToast(`You can attach up to ${MAX_ATTACHMENTS} images or video frames per request.`);
     attachmentInput.value = '';
     return;
   }
 
   let totalChars = state.attachments.reduce((total, attachment) => total + attachment.dataUrl.length, 0);
-  for (const file of candidates.slice(0, MAX_ATTACHMENTS - state.attachments.length)) {
+  for (const file of candidates) {
+    if (available <= 0) break;
     try {
-      const prepared = await prepareImageAttachment(file);
-      if (totalChars + prepared.dataUrl.length > MAX_TOTAL_ATTACHMENT_CHARS) {
-        throw new Error('Those images are too large together. Remove one and try again.');
+      let preparedItems;
+      if (String(file.type || '').startsWith('video/')) {
+        const frames = await prepareVideoFrames(file, Math.min(4, available));
+        preparedItems = frames.map(frame => ({
+          name: `${file.name || 'Video'} · frame ${frame.frameNumber}`,
+          size: file.size,
+          ...frame
+        }));
+      } else {
+        const prepared = await prepareImageAttachment(file);
+        preparedItems = [{
+          name: file.name || 'Attached image',
+          size: file.size,
+          ...prepared
+        }];
       }
-      state.attachments.push({
-        id: createAttachmentId(),
-        name: file.name || 'Attached image',
-        size: file.size,
-        ...prepared
-      });
-      totalChars += prepared.dataUrl.length;
+
+      for (const item of preparedItems) {
+        if (available <= 0) break;
+        if (totalChars + item.dataUrl.length > MAX_TOTAL_ATTACHMENT_CHARS) {
+          throw new Error('Those images or video frames are too large together. Remove an attachment and try again.');
+        }
+        state.attachments.push({
+          id: createAttachmentId(),
+          name: item.name,
+          size: item.size,
+          dataUrl: item.dataUrl,
+          type: item.type,
+          width: item.width,
+          height: item.height
+        });
+        totalChars += item.dataUrl.length;
+        available -= 1;
+      }
+      if (String(file.type || '').startsWith('video/')) {
+        showToast(`Prepared ${preparedItems.length} video frames for visual analysis.`);
+      }
     } catch (error) {
-      showToast(error.message || `Could not add ${file.name || 'that image'}.`);
+      showToast(error.message || `Could not add ${file.name || 'that media'}.`);
     }
-  }
-  if (candidates.length > MAX_ATTACHMENTS - state.attachments.length) {
-    showToast(`You can attach up to ${MAX_ATTACHMENTS} photos per request.`);
   }
   attachmentInput.value = '';
   renderAttachmentList();
   renderContext();
 }
-
 async function generate() {
   if (state.replyPending) return '';
   const text = incomingInput.value.trim();
@@ -529,7 +626,8 @@ async function generate() {
     state.explanation = payload.explanation || '';
     const reply = typeof payload.reply === 'string' ? payload.reply.trim() : '';
     if (!reply) throw new Error('The AI API returned an empty reply. Please try again.');
-    state.turns.push({ from: 'JARVIS', text: reply, time: 'now', assistant: true, sources: Array.isArray(payload.sources) ? payload.sources : [] });
+    state.turns.push({ from: 'JARVIS', text: reply, time: 'now', assistant: true, sources: [] });
+
     state.pendingRequest = null;
     state.attachments = [];
     attachmentInput.value = '';
@@ -537,7 +635,7 @@ async function generate() {
     incomingInput.dispatchEvent(new Event('input'));
     renderAttachmentList();
     renderContext();
-    generatingState.textContent = 'live AI response';
+    generatingState.textContent = 'AI response ready';
     showToast('JARVIS reply ready');
   } catch (error) {
     state.explanation = '';
@@ -615,7 +713,10 @@ async function checkApi() {
     const response = await fetch(`${API_BASE}/api/health`);
     const payload = await response.json();
     const connected = Boolean(response.ok && payload.aiConfigured);
-    apiStatus.textContent = connected ? 'AI service ready' : 'AI service needs server setup';
+    const researchReady = Boolean(response.ok && payload.researchConfigured);
+    apiStatus.textContent = !connected
+      ? 'AI service needs server setup'
+      : (researchReady ? `AI + ${payload.researchProvider || 'JARVIS Search'} ready` : 'AI service unavailable');
     apiStatusDot.classList.toggle('connected', connected);
   } catch {
     apiStatus.textContent = 'AI service unavailable';
@@ -684,10 +785,70 @@ function setupPwa() {
 }
 
 $('generateButton').addEventListener('click', () => generate());
+async function searchFromJarvis() {
+  const query = incomingInput.value.trim();
+  if (!query) {
+    renderBrowserSidebar('', [], 'Type a search query in the message box, then press Search.');
+    incomingInput.focus();
+    showToast('Enter what you want to search for');
+    return;
+  }
+  const button = $('composerSearchButton');
+  if (button.disabled) return;
+  button.disabled = true;
+  button.innerHTML = '⌕ <span>Searching…</span>';
+  renderBrowserSidebar(query, [], 'Searching inside JARVIS…');
+  try {
+    const response = await fetch(`${API_BASE}/api/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    });
+    const payload = await response.json();
+    if (!response.ok || payload.error) throw new Error(payload.error || 'JARVIS Search could not complete this request.');
+    const results = Array.isArray(payload.sources) ? payload.sources : [];
+    renderBrowserSidebar(query, results, results.length
+      ? `Found ${results.length} results with ${payload.provider || 'JARVIS Search'}.`
+      : 'No results found. Try a more specific query.');
+    showToast(results.length ? `JARVIS found ${results.length} web results` : 'No web results found');
+  } catch (error) {
+    renderBrowserSidebar(query, [], error.message || 'Search failed. Check the JARVIS search connection.');
+    showToast(error.message || 'JARVIS Search is unavailable');
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '⌕ <span>Search</span>';
+  }
+}
+$('composerSearchButton')?.addEventListener('click', searchFromJarvis);
 attachmentButton.addEventListener('click', () => {
   if (!state.replyPending) attachmentInput.click();
 });
 attachmentInput.addEventListener('change', () => handleAttachmentSelection(attachmentInput.files));
+
+document.addEventListener('paste', event => {
+  const clipboard = event.clipboardData;
+  if (!clipboard) return;
+  const files = [];
+  const seen = new Set();
+  for (const item of Array.from(clipboard.items || [])) {
+    if (item.kind !== 'file') continue;
+    const file = item.getAsFile();
+    if (!file || !String(file.type || '').startsWith('image/')) continue;
+    const key = `${file.size}:${file.type}:${file.name || ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    files.push(file);
+  }
+  if (!files.length) {
+    for (const file of Array.from(clipboard.files || [])) {
+      if (String(file.type || '').startsWith('image/')) files.push(file);
+    }
+  }
+  if (!files.length) return;
+  event.preventDefault();
+  handleAttachmentSelection(files);
+});
+
 attachmentList.addEventListener('click', event => {
   const button = event.target.closest('[data-remove-attachment]');
   if (!button) return;

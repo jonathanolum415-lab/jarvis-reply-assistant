@@ -131,6 +131,17 @@ git push origin main
 
 The public GitHub mirror should also be updated when the Pages frontend is intended to change.
 
+
+## JARVIS Search
+
+JARVIS has a standalone in-app web search. Enter a query in the chat composer and select **Search**; results are requested directly from the backend and displayed in the JARVIS sidebar. Searching is separate from generating an AI reply, so ordinary chat messages do not trigger web searches. The Research workspace can also create an AI-written report grounded in the returned sources.
+
+JARVIS uses the **Brave Search API** when `BRAVE_SEARCH_API_KEY` is configured. When that key is unavailable, it uses Wikipedia's public API as a no-key fallback so Research still works inside JARVIS. It does not send users to Google Search or any other search-engine results page. Brave's current Search API pricing includes $5 in monthly free credits, with standard search priced at $5 per 1,000 requests. Usage beyond the free credit requires prepaid credits.
+
+Configure `BRAVE_SEARCH_API_KEY` as a **server-side environment variable** on the Node.js/Manus backend when Brave results are desired. Create the key from the [Brave Search API dashboard](https://brave.com/search/api/). Never put the key in `app.js`, HTML, or any browser-delivered file. The existing `MANUS_API_URL`, `MANUS_API_KEY`, and `MANUS_MODEL` settings continue to power AI replies and research-report synthesis.
+
+Search results show titles, snippets, and source links inside JARVIS. A source link may open the publisher's website if the user chooses to follow it; arbitrary third-party sites cannot be forced to render inside an iframe. Search can operate without the MANUS AI key, while AI-generated research reports require the managed AI service as well.
+
 ## Privacy and safety boundaries
 
 - Conversation text is only sent to the configured AI endpoint when the user requests a reply.
