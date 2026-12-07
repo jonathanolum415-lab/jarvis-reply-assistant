@@ -1218,7 +1218,7 @@ kbd {
   }
 
   .message-stream {
-    min-height: 200px;
+    min-height: 0;
     padding-top: 10px;
   }
 
@@ -1227,7 +1227,7 @@ kbd {
   }
 
   .composer-wrap {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    padding-bottom: 0;
   }
 
   .composer {
@@ -1248,7 +1248,7 @@ kbd {
 
   .jarvis-drawer {
     display: block;
-    padding: 18px 17px calc(24px + env(safe-area-inset-bottom));
+    padding: 18px 17px;
     border-top: 1px solid var(--wa-border);
     border-left: 0;
   }
