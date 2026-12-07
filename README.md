@@ -40,6 +40,10 @@ Use the paperclip control to attach up to four photos. The browser previews the 
 
 Microphone permission and browser support are controlled by the browser; the app does not upload or store a recording as a chat message.
 
+### Background tasks and notifications
+
+JARVIS can continue handling a submitted request while its app tab is in the background, as long as the browser keeps the page running and the device remains connected. Tap the bell control in the app header and allow browser notifications; JARVIS will notify you when a reply, search, or research report completes (or fails). Selecting a notification brings JARVIS back into focus. Browser pages cannot guarantee that work keeps running after the browser is fully closed, the device is shut down, or the operating system suspends the page. Reliable closed-browser jobs would require server-side task queueing plus push-notification infrastructure.
+
 ### Installable PWA
 
 The app includes a web manifest, standalone display mode, install icons, and a service worker for the interface shell. Live AI requests still require an internet connection. Supported browsers may show an install button; other browsers can use their normal **Add to Home Screen** or **Install** menu.

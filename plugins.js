@@ -75,8 +75,10 @@ form.addEventListener('submit', async event => {
     `).join('');
     reportPanel.hidden = false;
     status.textContent = `Research complete: ${data.sources?.length || 0} web sources reviewed for “${query}”.`;
+    window.dispatchEvent(new CustomEvent('jarvis-task-complete', { detail: { title: 'JARVIS Research complete', body: `Your report on “${query}” is ready.` } }));
   } catch (error) {
     status.textContent = error.message || 'Something went wrong while researching. Please try again.';
+    window.dispatchEvent(new CustomEvent('jarvis-task-complete', { detail: { title: 'JARVIS Research could not finish', body: error.message || 'The research request failed.' } }));
   } finally {
     button.disabled = false;
     button.textContent = 'Research';

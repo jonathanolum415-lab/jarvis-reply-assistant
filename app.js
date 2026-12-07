@@ -59,6 +59,7 @@ const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecogni
 let dictationRecognition = null;
 let dictationActive = false;
 let deferredInstallPrompt = null;
+let serviceWorkerRegistrationPromise = null;
 const MAX_ATTACHMENTS = 4;
 const MAX_IMAGE_EDGE = 2000;
 const MAX_IMAGE_DATA_URL_CHARS = 5_800_000;
@@ -637,10 +638,12 @@ async function generate() {
     renderContext();
     generatingState.textContent = 'AI response ready';
     showToast('JARVIS reply ready');
+    notifyCompletion('JARVIS reply ready', 'Your generated reply is complete. Return to JARVIS to review it.');
   } catch (error) {
     state.explanation = '';
     generatingState.textContent = 'AI unavailable';
     showToast(error.message || 'The AI API is unavailable. No reply was generated.');
+    notifyCompletion('JARVIS could not finish', error.message || 'The reply request failed.');
   } finally {
     state.replyPending = false;
     renderMessages();
@@ -731,6 +734,71 @@ function showToast(text) {
   window.toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
 }
 
+function updateNotificationButton() {
+  const button = $('notificationButton');
+  if (!button) return;
+  const supported = 'Notification' in window && 'serviceWorker' in navigator;
+  button.hidden = !supported;
+  if (!supported) return;
+  const permission = Notification.permission;
+  button.title = permission === 'granted'
+    ? 'Notifications enabled · click to check'
+    : permission === 'denied'
+      ? 'Notifications blocked · change permission in browser settings'
+      : 'Enable notifications when JARVIS finishes';
+  button.setAttribute('aria-label', button.title);
+  button.dataset.permission = permission;
+}
+
+async function enableNotifications() {
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    showToast('This browser does not support background notifications.');
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    showToast('JARVIS completion notifications are enabled.');
+    updateNotificationButton();
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    showToast('Notifications are blocked. Allow them for JARVIS in your browser site settings.');
+    updateNotificationButton();
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    updateNotificationButton();
+    showToast(permission === 'granted'
+      ? 'Notifications enabled. JARVIS will alert you when a task finishes.'
+      : 'Notifications were not enabled.');
+  } catch {
+    showToast('Could not request notification permission in this browser.');
+  }
+}
+
+async function notifyCompletion(title, body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+  try {
+    const registration = serviceWorkerRegistrationPromise
+      ? await serviceWorkerRegistrationPromise
+      : await navigator.serviceWorker.ready;
+    await registration.showNotification(title, {
+      body,
+      icon: './icons/jarvis-icon-192.webp',
+      badge: './icons/jarvis-icon-192.webp',
+      tag: `jarvis-task-${Date.now()}`,
+      data: { url: './' }
+    });
+  } catch {
+    // Notifications are optional; the in-app completion state remains available.
+  }
+}
+
+window.addEventListener('jarvis-task-complete', event => {
+  const detail = event.detail || {};
+  notifyCompletion(detail.title || 'JARVIS task complete', detail.body || 'Your task has finished.');
+});
+
 async function copyCode(button) {
   const code = button.closest('.code-block')?.querySelector('code')?.textContent || '';
   if (!code) return;
@@ -754,10 +822,19 @@ function setupPwa() {
   installButton.hidden = isStandalone;
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
-      // The app remains fully usable when a browser blocks service workers.
-    });
+    serviceWorkerRegistrationPromise = navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .then(registration => {
+        updateNotificationButton();
+        return registration;
+      })
+      .catch(() => {
+        updateNotificationButton();
+        return null;
+      });
   }
+  updateNotificationButton();
+  $('notificationButton')?.addEventListener('click', enableNotifications);
+  window.addEventListener('focus', updateNotificationButton);
 
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
@@ -811,9 +888,11 @@ async function searchFromJarvis() {
       ? `Found ${results.length} results with ${payload.provider || 'JARVIS Search'}.`
       : 'No results found. Try a more specific query.');
     showToast(results.length ? `JARVIS found ${results.length} web results` : 'No web results found');
+    notifyCompletion('JARVIS Search complete', results.length ? `Found ${results.length} web results for: ${query}` : `No web results found for: ${query}`);
   } catch (error) {
     renderBrowserSidebar(query, [], error.message || 'Search failed. Check the JARVIS search connection.');
     showToast(error.message || 'JARVIS Search is unavailable');
+    notifyCompletion('JARVIS Search could not finish', error.message || 'The search request failed.');
   } finally {
     button.disabled = false;
     button.innerHTML = '⌕ <span>Search</span>';

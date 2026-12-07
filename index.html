@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="JARVIS" />
   <title>JARVIS Reply Assistant</title>
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/jarvis-icon-192.webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -49,7 +49,6 @@
             <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
           </svg>
         </span>
-        <p><strong>Manual context only</strong><br />Paste messages yourself. JARVIS has no live WhatsApp access.</p>
       </div>
     </aside>
 
@@ -60,7 +59,9 @@
           <strong>JARVIS Reply Assistant</strong>
           <span>AI reply workspace <i class="presence-dot" aria-hidden="true"></i></span>
         </div>
-        <div class="header-disclosure">Manual paste · No WhatsApp connection</div>
+        <button class="theme-toggle" id="notificationButton" type="button" title="Enable notifications when JARVIS finishes" aria-label="Enable notifications when JARVIS finishes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+        </button>
         <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode"
           title="Switch to light mode">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -141,7 +142,6 @@
       <div class="drawer-heading">
         <div class="drawer-orb" aria-hidden="true">J</div>
         <div><span class="eyebrow">JARVIS</span>
-          <h2>Reply settings</h2>
         </div>
       </div>
       <div class="drawer-status"><span class="status-dot" id="apiStatusDot" aria-hidden="true"></span><span
@@ -175,8 +175,8 @@
     </aside>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=8"></script>
-  <script type="module" src="./plugins.js?v=2"></script>
+  <script type="module" src="./app.js?v=9"></script>
+  <script type="module" src="./plugins.js?v=3"></script>
 </body>
 
 </html>

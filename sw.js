@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jarvis-shell-v10';
+const CACHE_NAME = 'jarvis-shell-v12';
 const APP_SHELL = ['./'];
 
 self.addEventListener('install', event => {
@@ -43,5 +43,21 @@ self.addEventListener('fetch', event => {
       }
       return response;
     }))
+  );
+});
+
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetUrl = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+      const existing = windowClients.find(client => client.url.startsWith(self.registration.scope));
+      if (existing) {
+        if ('navigate' in existing) existing.navigate(targetUrl);
+        return existing.focus();
+      }
+      return clients.openWindow(targetUrl);
+    })
   );
 });
