@@ -2,8 +2,6 @@
 
 JARVIS Reply Assistant is a browser-based AI workspace for turning incoming messages into clear, natural replies. You can paste conversation text, dictate a message, attach photos or video frames, choose a reply tone, and review the result before using it.
 
-JARVIS does **not** connect to or read personal WhatsApp, Messenger, SMS, or other private chats. Conversation content is entered manually by the user, and JARVIS never sends messages automatically.
-
 ## Open JARVIS
 
 - GitHub Pages frontend: <https://jonathanolum415-lab.github.io/jarvis-reply-assistant/>
@@ -64,39 +62,6 @@ sw.js                   Service worker for the app shell
 icons/                  PWA icons
 Dockerfile              Production container definition
 ```
-
-## Backend configuration
-
-The backend reads credentials from environment variables in `server.mjs`. Keep these values on the server; never place them in `app.js`, `index.html`, GitHub Pages files, or committed source code.
-
-Required for AI replies and media analysis:
-
-```env
-MANUS_API_URL=https://api.openai.com
-MANUS_API_KEY=your_provider_api_key
-MANUS_MODEL=gpt-4o-mini
-MANUS_VISION_MODEL=gpt-4o-mini
-```
-
-`MANUS_API_URL` must be the provider root URL. The server appends `/v1/chat/completions` automatically. The configured provider must support OpenAI-compatible chat completions and image input for vision requests.
-
-Optional Search configuration:
-
-```env
-BRAVE_SEARCH_API_KEY=your_brave_search_key
-```
-
-If the Brave key is omitted, in-app Search and Research use the Wikipedia fallback.
-
-## Run locally
-
-Requirements: Node.js 22 or a compatible current Node.js release, npm, and an OpenAI-compatible API key for live AI requests.
-
-```bash
-npm ci
-npm run dev
-```
-
 Open <http://localhost:3000>.
 
 To test the production build locally:
