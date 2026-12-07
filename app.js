@@ -220,15 +220,18 @@ function renderAttachmentCards(attachments = [], removable = false) {
       ? attachment.dataUrl
       : (typeof attachment.openUrl === 'string' ? attachment.openUrl : '');
     const name = attachment.name || 'Attached file';
-    const isVisual = Boolean(attachment.dataUrl);
+    const isVisual = attachment.kind === 'image';
     const preview = isVisual
       ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" />`
       : `<span class="attachment-file-icon" aria-hidden="true">FILE</span>`;
+    const attachmentStatus = isVisual
+      ? 'ready for JARVIS'
+      : (attachment.kind === 'document' ? 'text ready for JARVIS' : 'open locally');
     const openLink = src
       ? `<a class="attachment-open" href="${escapeHtml(src)}" target="_blank" rel="noopener" title="Open ${escapeHtml(name)}">Open</a>`
       : '';
     if (removable) {
-      return `<div class="attachment-card">${preview}<div class="attachment-card-info"><span class="attachment-card-name">${escapeHtml(name)}</span><span class="attachment-card-size">${escapeHtml(formatBytes(attachment.size))} · ${isVisual ? 'ready for JARVIS' : 'open locally'}</span>${openLink}</div><button class="remove-attachment" type="button" data-remove-attachment="${index}" aria-label="Remove ${escapeHtml(name)}" title="Remove attachment">×</button></div>`;
+      return `<div class="attachment-card">${preview}<div class="attachment-card-info"><span class="attachment-card-name">${escapeHtml(name)}</span><span class="attachment-card-size">${escapeHtml(formatBytes(attachment.size))} · ${attachmentStatus}</span>${openLink}</div><button class="remove-attachment" type="button" data-remove-attachment="${index}" aria-label="Remove ${escapeHtml(name)}" title="Remove attachment">×</button></div>`;
     }
     return `<figure class="message-attachment">${isVisual ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" loading="lazy" />` : preview}<figcaption><span>${escapeHtml(name)}</span>${openLink}</figcaption></figure>`;
   }).join('');
@@ -557,6 +560,7 @@ async function handleAttachmentSelection(files) {
       if (String(file.type || '').startsWith('video/')) {
         const frames = await prepareVideoFrames(file, Math.min(4, available));
         preparedItems = frames.map(frame => ({
+          kind: 'image',
           name: `${file.name || 'Video'} · frame ${frame.frameNumber}`,
           size: file.size,
           openUrl: createAttachmentObjectUrl(file),
@@ -565,13 +569,28 @@ async function handleAttachmentSelection(files) {
       } else if (String(file.type || '').startsWith('image/')) {
         const prepared = await prepareImageAttachment(file);
         preparedItems = [{
+          kind: 'image',
           name: file.name || 'Attached image',
           size: file.size,
           openUrl: createAttachmentObjectUrl(file),
           ...prepared
         }];
+      } else if (['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(String(file.type || '').toLowerCase())) {
+        const dataUrl = await readAsDataUrl(file);
+        if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) {
+          throw new Error(`${file.name || 'That document'} is too large to send. Choose a document smaller than 4 MB.`);
+        }
+        preparedItems = [{
+          kind: 'document',
+          name: file.name || 'Attached document',
+          size: file.size,
+          type: String(file.type || '').toLowerCase(),
+          openUrl: createAttachmentObjectUrl(file),
+          dataUrl
+        }];
       } else {
         preparedItems = [{
+          kind: 'file',
           name: file.name || 'Attached file',
           size: file.size,
           type: file.type || 'application/octet-stream',
@@ -587,8 +606,10 @@ async function handleAttachmentSelection(files) {
         }
         state.attachments.push({
           id: createAttachmentId(),
+          kind: item.kind || 'file',
           name: item.name,
           size: item.size,
+          openUrl: item.openUrl,
           dataUrl: item.dataUrl,
           type: item.type,
           width: item.width,
@@ -599,6 +620,8 @@ async function handleAttachmentSelection(files) {
       }
       if (String(file.type || '').startsWith('video/')) {
         showToast(`Prepared ${preparedItems.length} video frames for visual analysis.`);
+      } else if (['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(String(file.type || '').toLowerCase())) {
+        showToast(`${file.name || 'Document'} attached. JARVIS will extract its text when you generate a request.`);
       } else if (!String(file.type || '').startsWith('image/')) {
         showToast(`${file.name || 'File'} attached. Open it from the attachment card; JARVIS analyzes images and video frames.`);
       }
@@ -620,9 +643,9 @@ async function generate() {
     return '';
   }
 
-  const nonVisualAttachments = attachments.filter(attachment => !attachment.dataUrl);
-  if (nonVisualAttachments.length) {
-    showToast('This file can be opened from its attachment card, but JARVIS currently analyzes images and video frames only. Remove it before generating a reply.');
+  const unsupportedAttachments = attachments.filter(attachment => attachment.kind === 'file');
+  if (unsupportedAttachments.length) {
+    showToast('This file can be opened from its attachment card, but JARVIS currently analyzes images, video frames, PDF, and DOCX text only. Remove it before generating a request.');
     return '';
   }
 
@@ -632,7 +655,7 @@ async function generate() {
     attachments = state.pendingRequest.attachments;
   } else {
     discardPendingRequest();
-    const turnAttachments = attachments.map(({ id, name, size, type, dataUrl }) => ({ id, name, size, type, dataUrl }));
+    const turnAttachments = attachments.map(({ id, kind, name, size, type, dataUrl, openUrl }) => ({ id, kind, name, size, type, dataUrl, openUrl }));
     const contextSignal = attachments.length
       ? `attached ${attachments.length} file${attachments.length === 1 ? '' : 's'}`
       : `latest ask: ${requestText.slice(0, 28)}${requestText.length > 28 ? '…' : ''}`;

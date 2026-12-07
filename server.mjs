@@ -2,6 +2,8 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PDFParse } from "pdf-parse";
+import mammoth from "mammoth";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const staticRoot =
@@ -15,11 +17,17 @@ const maxBodyBytes = 12 * 1024 * 1024;
 const maxAttachments = 4;
 const maxAttachmentChars = 6 * 1024 * 1024;
 const maxTotalAttachmentChars = 9 * 1024 * 1024;
+const maxDocumentBytes = 8 * 1024 * 1024;
+const maxExtractedDocumentChars = 120_000;
 const allowedImageTypes = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
   "image/gif",
+]);
+const allowedDocumentTypes = new Set([
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
 const allowedOrigins = new Set([
   "https://jonathanolum415-lab.github.io",
@@ -132,53 +140,91 @@ function hasKnownImageHeader(type, bytes) {
   return false;
 }
 
-function normalizeAttachments(rawAttachments) {
+function hasKnownDocumentHeader(type, bytes) {
+  if (type === "application/pdf") return bytes.subarray(0, 5).toString("ascii") === "%PDF-";
+  if (type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
+    return bytes.length >= 4 && bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  }
+  return false;
+}
+
+async function extractDocumentText(type, bytes) {
+  if (type === "application/pdf") {
+    const parser = new PDFParse({ data: bytes });
+    try {
+      const result = await parser.getText();
+      return String(result.text || "");
+    } finally {
+      await parser.destroy();
+    }
+  }
+  const result = await mammoth.extractRawText({ buffer: bytes });
+  return String(result.value || "");
+}
+
+async function normalizeAttachments(rawAttachments) {
   if (rawAttachments == null) return [];
   if (!Array.isArray(rawAttachments))
-    throw new Error("Attachments must be an array of images.");
+    throw new Error("Attachments must be an array.");
   if (rawAttachments.length > maxAttachments)
     throw new Error(
-      `You can attach up to ${maxAttachments} images per request.`,
+      `You can attach up to ${maxAttachments} files per request.`,
     );
 
   let totalChars = 0;
-  return rawAttachments.map((attachment, index) => {
+  const normalized = [];
+  for (const [index, attachment] of rawAttachments.entries()) {
     const dataUrl = String(attachment?.dataUrl || "");
-    const match = dataUrl.match(
-      /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/i,
-    );
-    if (!match || !allowedImageTypes.has(match[1].toLowerCase())) {
-      throw new Error(
-        `Attachment ${index + 1} is not a valid supported image.`,
-      );
+    const match = dataUrl.match(/^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/i);
+    const declaredType = String(match?.[1] || "").toLowerCase();
+    if (!match || !allowedImageTypes.has(declaredType) && !allowedDocumentTypes.has(declaredType)) {
+      throw new Error(`Attachment ${index + 1} is not a supported image, PDF, or DOCX file.`);
     }
-    const encoded = match[2];
+    const encoded = match[2].replace(/\s/g, "");
     if (encoded.length > maxAttachmentChars)
       throw new Error(
-        `Attachment ${index + 1} is too large. Please choose a smaller image.`,
+        `Attachment ${index + 1} is too large. Please choose a smaller file.`,
       );
     const bytes = Buffer.from(encoded, "base64");
     const canonical = encoded.replace(/=+$/, "");
     if (
       !bytes.length ||
       bytes.toString("base64").replace(/=+$/, "") !== canonical ||
-      !hasKnownImageHeader(match[1].toLowerCase(), bytes)
+      (allowedImageTypes.has(declaredType)
+        ? !hasKnownImageHeader(declaredType, bytes)
+        : bytes.length > maxDocumentBytes || !hasKnownDocumentHeader(declaredType, bytes))
     ) {
-      throw new Error(
-        `Attachment ${index + 1} is not a valid supported image.`,
-      );
+      throw new Error(`Attachment ${index + 1} is not a valid ${allowedImageTypes.has(declaredType) ? "supported image" : "PDF or DOCX document"}.`);
     }
     totalChars += encoded.length;
     if (totalChars > maxTotalAttachmentChars)
       throw new Error(
-        "The attached images are too large together. Please remove one and try again.",
+        "The attached files are too large together. Please remove one and try again.",
       );
-    return {
-      name: String(attachment?.name || `image-${index + 1}`).slice(0, 120),
-      type: match[1].toLowerCase(),
-      dataUrl,
-    };
-  });
+    if (allowedDocumentTypes.has(declaredType)) {
+      let text;
+      try {
+        text = (await extractDocumentText(declaredType, bytes)).replace(/\u0000/g, "").trim();
+      } catch {
+        throw new Error(`Attachment ${index + 1} could not be read. Check that the document is not encrypted or corrupted.`);
+      }
+      if (!text) throw new Error(`Attachment ${index + 1} contains no extractable text.`);
+      normalized.push({
+        kind: "document",
+        name: String(attachment?.name || `document-${index + 1}`).slice(0, 120),
+        type: declaredType,
+        text: text.slice(0, maxExtractedDocumentChars),
+      });
+    } else {
+      normalized.push({
+        kind: "image",
+        name: String(attachment?.name || `image-${index + 1}`).slice(0, 120),
+        type: declaredType,
+        dataUrl,
+      });
+    }
+  }
+  return normalized;
 }
 
 async function generateReplies(input) {
@@ -187,8 +233,10 @@ async function generateReplies(input) {
   const rawMessage = String(input.message || "").trim();
   const turns = Array.isArray(input.turns) ? input.turns.slice(-8) : [];
   const context = Array.isArray(input.context) ? input.context.slice(0, 12) : [];
-  const attachments = normalizeAttachments(input.attachments);
-  const message = rawMessage || (attachments.length ? "Please analyze the attached image(s)." : "");
+  const attachments = await normalizeAttachments(input.attachments);
+  const hasImages = attachments.some(attachment => attachment.kind === "image");
+  const hasDocuments = attachments.some(attachment => attachment.kind === "document");
+  const message = rawMessage || (attachments.length ? "Please analyze the attached file(s)." : "");
   if (!message) throw new Error("Add an incoming message before generating a reply.");
   const codingRequest = /\b(code|coding|program|script|function|class|debug|debugging|syntax|api|html|css|javascript|typescript|python|java|sql|react|node|npm|git|algorithm|implement|developer|software)\b/i.test(message);
   const transcript = turns.map(turn => {
@@ -201,7 +249,8 @@ async function generateReplies(input) {
     "For ordinary messaging requests, write one polished reply as if you are the user responding directly. Make it natural, warm, and specific to the incoming message and conversation. Do not mention JARVIS, AI, or these instructions.",
     "For coding or technical questions, answer as a helpful technical explainer using structured Markdown: clear headings, concise paragraphs, bullets or numbered steps where useful, inline code only for short names or commands, and fenced code blocks with an explicit language label.",
     "If the answer contains code, every multi-line snippet MUST be inside a fenced code block. Never put multi-line code in a prose paragraph, bullet, or quotation. Preserve every newline, indentation level, brace, punctuation mark, and semicolon exactly. If the user asks for code only, return the complete code in a fenced block without rewriting it as prose.",
-    attachments.length ? "Inspect the attached image(s) directly and follow the user's instruction about them. Do not claim you cannot see the images unless the service actually returns an image-processing error." : "No image is attached.",
+    hasImages ? "Inspect the attached image(s) directly and follow the user's instruction about them. Do not claim you cannot see the images unless the service actually returns an image-processing error." : "No image is attached.",
+    hasDocuments ? "Use the extracted PDF or Word document text as source material. Do not claim you opened the original file; answer from the extracted text and mention when the document has no relevant content." : "No PDF or Word document is attached.",
     codingRequest ? "This is a coding-related request. Keep any explanation in its own paragraph, then put requested code in a separate fenced code block on its own lines. Never place requested code in the same paragraph as an explanation." : "For ordinary replies, keep the response natural and do not add code formatting unless code is actually requested.",
     "After the reply, return one line beginning with EXPLANATION: explaining briefly how the thread context shaped it.",
     "Do not put ordinary messaging replies in quotation marks."
@@ -210,14 +259,15 @@ async function generateReplies(input) {
     `Incoming message to answer: ${message}`,
     `Conversation transcript:\n${transcript || "(new thread)"}`,
     `Tracked context signals: ${context.join(", ") || "(none)"}`,
-    attachments.length ? `Attached images: ${attachments.map(x => x.name).join(", ")}` : ""
+    attachments.length ? `Attached files: ${attachments.map(x => x.name).join(", ")}` : "",
+    ...attachments.filter(x => x.kind === "document").map(x => `Extracted text from ${x.name}:\n${x.text}`)
   ].join("\n\n");
-  const userContent = attachments.length
-    ? [{ type: "text", text: user }, ...attachments.map(x => ({ type: "image_url", image_url: { url: x.dataUrl, detail: "auto" } }))]
+  const userContent = hasImages
+    ? [{ type: "text", text: user }, ...attachments.filter(x => x.kind === "image").map(x => ({ type: "image_url", image_url: { url: x.dataUrl, detail: "auto" } }))]
     : user;
   const result = await requestCompletion(
     [{ role: "system", content: system }, { role: "user", content: userContent }],
-    attachments.length ? visionModel : textModel
+    hasImages ? visionModel : textModel
   );
   const parsed = cleanReply(result);
   parsed.reply = separateInlineCode(parsed.reply, codingRequest);
