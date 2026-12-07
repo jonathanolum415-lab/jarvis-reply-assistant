@@ -62,6 +62,37 @@ sw.js                   Service worker for the app shell
 icons/                  PWA icons
 Dockerfile              Production container definition
 ```
+
+## Backend configuration
+
+The Node.js backend reads credentials from server environment variables. Keep these values out of `app.js`, `index.html`, GitHub Pages files, and committed source code.
+
+Required for AI replies and visual analysis:
+
+```env
+MANUS_API_URL=https://api.openai.com
+MANUS_API_KEY=your_provider_api_key
+MANUS_MODEL=gpt-4o-mini
+MANUS_VISION_MODEL=gpt-4o-mini
+```
+
+The server appends `/v1/chat/completions` to `MANUS_API_URL`. The configured provider must support OpenAI-compatible chat completions and image input for vision requests. Search is optional:
+
+```env
+BRAVE_SEARCH_API_KEY=your_brave_search_key
+```
+
+Without a Brave key, JARVIS uses the Wikipedia fallback for in-app Search and Research.
+
+## Local development
+
+Requirements: Node.js 22 or a compatible current release, npm, and an OpenAI-compatible API key for live AI requests.
+
+```bash
+npm ci
+npm run dev
+```
+
 Open <http://localhost:3000>.
 
 To test the production build locally:
