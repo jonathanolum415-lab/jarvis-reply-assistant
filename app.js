@@ -65,6 +65,11 @@ const MAX_IMAGE_EDGE = 2000;
 const MAX_IMAGE_DATA_URL_CHARS = 5_800_000;
 const MAX_TOTAL_ATTACHMENT_CHARS = 8_800_000;
 const attachmentObjectUrls = new Set();
+const DOCUMENT_TYPES_BY_EXTENSION = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+};
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>'"]/g, character => ({
@@ -94,6 +99,20 @@ function createAttachmentId() {
   return typeof globalThis.crypto?.randomUUID === 'function'
     ? globalThis.crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function detectAttachmentKind(file) {
+  const mime = String(file?.type || '').toLowerCase();
+  const name = String(file?.name || '').toLowerCase();
+  const extension = name.includes('.') ? name.split('.').pop() : '';
+  const documentType = DOCUMENT_TYPES_BY_EXTENSION[extension];
+  if (documentType) return { kind: 'document', type: documentType };
+  if (mime.startsWith('video/')) return { kind: 'video', type: mime };
+  if (mime.startsWith('image/')) return { kind: 'image', type: mime };
+  if (mime === 'application/pdf' || mime === 'application/msword' || mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+    return { kind: 'document', type: mime };
+  }
+  return { kind: 'file', type: mime || 'application/octet-stream' };
 }
 
 function readAsDataUrl(file) {
@@ -556,8 +575,9 @@ async function handleAttachmentSelection(files) {
   for (const file of candidates) {
     if (available <= 0) break;
     try {
+      const detected = detectAttachmentKind(file);
       let preparedItems;
-      if (String(file.type || '').startsWith('video/')) {
+      if (detected.kind === 'video') {
         const frames = await prepareVideoFrames(file, Math.min(4, available));
         preparedItems = frames.map(frame => ({
           kind: 'image',
@@ -566,7 +586,7 @@ async function handleAttachmentSelection(files) {
           openUrl: createAttachmentObjectUrl(file),
           ...frame
         }));
-      } else if (String(file.type || '').startsWith('image/')) {
+      } else if (detected.kind === 'image') {
         const prepared = await prepareImageAttachment(file);
         preparedItems = [{
           kind: 'image',
@@ -575,7 +595,7 @@ async function handleAttachmentSelection(files) {
           openUrl: createAttachmentObjectUrl(file),
           ...prepared
         }];
-      } else if (['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(String(file.type || '').toLowerCase())) {
+      } else if (detected.kind === 'document') {
         const dataUrl = await readAsDataUrl(file);
         if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) {
           throw new Error(`${file.name || 'That document'} is too large to send. Choose a document smaller than 4 MB.`);
@@ -584,7 +604,7 @@ async function handleAttachmentSelection(files) {
           kind: 'document',
           name: file.name || 'Attached document',
           size: file.size,
-          type: String(file.type || '').toLowerCase(),
+          type: detected.type,
           openUrl: createAttachmentObjectUrl(file),
           dataUrl
         }];
@@ -593,7 +613,7 @@ async function handleAttachmentSelection(files) {
           kind: 'file',
           name: file.name || 'Attached file',
           size: file.size,
-          type: file.type || 'application/octet-stream',
+          type: detected.type,
           openUrl: createAttachmentObjectUrl(file),
           dataUrl: ''
         }];
@@ -618,11 +638,11 @@ async function handleAttachmentSelection(files) {
         totalChars += item.dataUrl?.length || 0;
         available -= 1;
       }
-      if (String(file.type || '').startsWith('video/')) {
+      if (detected.kind === 'video') {
         showToast(`Prepared ${preparedItems.length} video frames for visual analysis.`);
-      } else if (['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(String(file.type || '').toLowerCase())) {
+      } else if (detected.kind === 'document') {
         showToast(`${file.name || 'Document'} attached. JARVIS will extract its text when you generate a request.`);
-      } else if (!String(file.type || '').startsWith('image/')) {
+      } else if (detected.kind !== 'image') {
         showToast(`${file.name || 'File'} attached. Open it from the attachment card; JARVIS analyzes images and video frames.`);
       }
     } catch (error) {
@@ -645,7 +665,7 @@ async function generate() {
 
   const unsupportedAttachments = attachments.filter(attachment => attachment.kind === 'file');
   if (unsupportedAttachments.length) {
-    showToast('This file can be opened from its attachment card, but JARVIS currently analyzes images, video frames, PDF, and DOCX text only. Remove it before generating a request.');
+    showToast('This file can be opened from its attachment card, but JARVIS currently analyzes images, video frames, PDF, DOC, and DOCX text only. Remove it before generating a request.');
     return '';
   }
 
