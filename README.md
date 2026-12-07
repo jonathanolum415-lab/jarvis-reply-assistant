@@ -19,11 +19,11 @@ Choose a response style such as Professional, Friendly, Funny, Short, Apologetic
 
 Technical answers use structured Markdown. Explanations stay separate from requested code, and multi-line code is rendered in labeled editor-style code blocks with readable formatting.
 
-### Photo and media analysis
+### File attachments and visual analysis
 
-Attach up to four images or video files. The browser sends actual image content to the backend, not just filenames. Video uploads are converted into representative frames for visual analysis. JARVIS can inspect screenshots, read visible error codes, describe images, and follow instructions about the attached media.
+Attach up to four files of any type. Every attachment appears as a card with an **Open** link so it can be opened in the browser or the device's associated app. The browser sends actual image content to the backend, not just filenames. Video uploads are converted into representative frames for visual analysis. JARVIS can inspect screenshots, read visible error codes, describe images, and follow instructions about the attached media.
 
-Supported image types include JPEG, PNG, WebP, and GIF. Some phone formats such as HEIC may need to be exported as JPEG or converted to a screenshot by the browser before analysis.
+JARVIS currently analyzes images and video frames. Other file types can be opened from the attachment card but are not sent to the AI for analysis yet. Supported image types include JPEG, PNG, WebP, and GIF. Some phone formats such as HEIC may need to be exported as JPEG or converted to a screenshot by the browser before analysis.
 
 ### Research and in-app Search
 

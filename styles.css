@@ -443,11 +443,20 @@ a:focus-visible {
 
 .message-attachment figcaption {
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 5px 7px;
   color: var(--wa-secondary-text);
   font: 8px var(--mono);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.message-attachment figcaption span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .assistant-bubble p {
@@ -683,6 +692,19 @@ a:focus-visible {
   background: var(--wa-panel);
 }
 
+.attachment-file-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--wa-accent);
+  background: var(--wa-panel);
+  border-radius: 5px;
+  font: 8px var(--mono);
+  letter-spacing: .04em;
+}
+
 .attachment-card-info {
   min-width: 0;
   display: grid;
@@ -701,6 +723,14 @@ a:focus-visible {
 .attachment-card-size {
   color: var(--wa-muted);
   font: 8px var(--mono);
+}
+
+.attachment-open {
+  width: fit-content;
+  color: var(--wa-accent);
+  font-size: 9px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .remove-attachment {

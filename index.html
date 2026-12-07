@@ -102,17 +102,17 @@
           <div class="attachment-strip" id="attachmentList" aria-label="Attached media" hidden></div>
           <div class="composer">
             <textarea id="incomingInput" rows="1" aria-label="Incoming message"
-              placeholder="Paste a message or attach a picture…"></textarea>
+              placeholder="Paste a message or attach a file…"></textarea>
             <div class="composer-actions">
-              <button class="icon-button attach-button" id="attachmentButton" type="button" aria-label="Attach a photo"
-                title="Attach a photo">
+              <button class="icon-button attach-button" id="attachmentButton" type="button" aria-label="Attach a file"
+                title="Attach a file">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     d="m21.4 11.6-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.3 9.3a2 2 0 0 1-2.8-2.8l8.7-8.7" />
                 </svg>
-                <span class="sr-only">Attach a photo</span>
+                <span class="sr-only">Attach a file</span>
               </button>
-              <input id="attachmentInput" type="file" accept="image/*,video/*" multiple hidden />
+              <input id="attachmentInput" type="file" accept="*/*" multiple hidden />
               <button class="icon-button voice-button" id="voiceButton" aria-label="Dictate message"
                 title="Dictate message">
                 <svg viewBox="0 0 24 24" aria-hidden="true">

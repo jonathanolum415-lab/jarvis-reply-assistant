@@ -64,6 +64,7 @@ const MAX_ATTACHMENTS = 4;
 const MAX_IMAGE_EDGE = 2000;
 const MAX_IMAGE_DATA_URL_CHARS = 5_800_000;
 const MAX_TOTAL_ATTACHMENT_CHARS = 8_800_000;
+const attachmentObjectUrls = new Set();
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>'"]/g, character => ({
@@ -72,10 +73,21 @@ function escapeHtml(text) {
 }
 
 function formatBytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes < 1) return 'image';
+  if (!Number.isFinite(bytes) || bytes < 1) return 'file';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function createAttachmentObjectUrl(file) {
+  const url = URL.createObjectURL(file);
+  attachmentObjectUrls.add(url);
+  return url;
+}
+
+function releaseAttachmentObjectUrls() {
+  attachmentObjectUrls.forEach(url => URL.revokeObjectURL(url));
+  attachmentObjectUrls.clear();
 }
 
 function createAttachmentId() {
@@ -204,21 +216,29 @@ async function prepareVideoFrames(file, maxFrames = 4) {
 
 function renderAttachmentCards(attachments = [], removable = false) {
   return attachments.map((attachment, index) => {
-    const src = typeof attachment.dataUrl === 'string' ? attachment.dataUrl : '';
-    if (!src) return '';
-    const name = attachment.name || 'Attached image';
+    const src = typeof attachment.dataUrl === 'string' && attachment.dataUrl
+      ? attachment.dataUrl
+      : (typeof attachment.openUrl === 'string' ? attachment.openUrl : '');
+    const name = attachment.name || 'Attached file';
+    const isVisual = Boolean(attachment.dataUrl);
+    const preview = isVisual
+      ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" />`
+      : `<span class="attachment-file-icon" aria-hidden="true">FILE</span>`;
+    const openLink = src
+      ? `<a class="attachment-open" href="${escapeHtml(src)}" target="_blank" rel="noopener" title="Open ${escapeHtml(name)}">Open</a>`
+      : '';
     if (removable) {
-      return `<div class="attachment-card"><img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" /><div class="attachment-card-info"><span class="attachment-card-name">${escapeHtml(name)}</span><span class="attachment-card-size">${escapeHtml(formatBytes(attachment.size))} · ready for JARVIS</span></div><button class="remove-attachment" type="button" data-remove-attachment="${index}" aria-label="Remove ${escapeHtml(name)}" title="Remove attachment">×</button></div>`;
+      return `<div class="attachment-card">${preview}<div class="attachment-card-info"><span class="attachment-card-name">${escapeHtml(name)}</span><span class="attachment-card-size">${escapeHtml(formatBytes(attachment.size))} · ${isVisual ? 'ready for JARVIS' : 'open locally'}</span>${openLink}</div><button class="remove-attachment" type="button" data-remove-attachment="${index}" aria-label="Remove ${escapeHtml(name)}" title="Remove attachment">×</button></div>`;
     }
-    return `<figure class="message-attachment"><img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" loading="lazy" /><figcaption>${escapeHtml(name)}</figcaption></figure>`;
+    return `<figure class="message-attachment">${isVisual ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" loading="lazy" />` : preview}<figcaption><span>${escapeHtml(name)}</span>${openLink}</figcaption></figure>`;
   }).join('');
 }
 
 function renderAttachmentList() {
   attachmentList.hidden = state.attachments.length === 0;
   attachmentList.innerHTML = renderAttachmentCards(state.attachments, true);
-  attachmentButton.setAttribute('aria-label', state.attachments.length ? 'Add another photo' : 'Attach a photo');
-  attachmentButton.title = state.attachments.length ? 'Add another photo' : 'Attach a photo';
+  attachmentButton.setAttribute('aria-label', state.attachments.length ? 'Add another file' : 'Attach a file');
+  attachmentButton.title = state.attachments.length ? 'Add another file' : 'Attach a file';
 }
 
 function renderConversationAttachments(attachments = []) {
@@ -492,7 +512,7 @@ function renderContext() {
   contextChips.innerHTML = state.context.map(item => `<span class="context-chip">${escapeHtml(item)}</span>`).join('');
   contextSummary.textContent = state.incoming
     ? (state.attachments.length
-      ? 'JARVIS will use the attached image(s) and this conversation to understand the current request.'
+      ? 'JARVIS will use the attached media and this conversation to understand the current request.'
       : 'JARVIS is using the messages in this conversation to understand the current request.')
     : 'Your conversation context will appear here as you add messages.';
   $('turnCount').textContent = `${state.turns.length} turns in working memory`;
@@ -524,7 +544,7 @@ async function handleAttachmentSelection(files) {
   if (!candidates.length) return;
   let available = MAX_ATTACHMENTS - state.attachments.length;
   if (available <= 0) {
-    showToast(`You can attach up to ${MAX_ATTACHMENTS} images or video frames per request.`);
+    showToast(`You can attach up to ${MAX_ATTACHMENTS} files per request.`);
     attachmentInput.value = '';
     return;
   }
@@ -539,20 +559,30 @@ async function handleAttachmentSelection(files) {
         preparedItems = frames.map(frame => ({
           name: `${file.name || 'Video'} · frame ${frame.frameNumber}`,
           size: file.size,
+          openUrl: createAttachmentObjectUrl(file),
           ...frame
         }));
-      } else {
+      } else if (String(file.type || '').startsWith('image/')) {
         const prepared = await prepareImageAttachment(file);
         preparedItems = [{
           name: file.name || 'Attached image',
           size: file.size,
+          openUrl: createAttachmentObjectUrl(file),
           ...prepared
+        }];
+      } else {
+        preparedItems = [{
+          name: file.name || 'Attached file',
+          size: file.size,
+          type: file.type || 'application/octet-stream',
+          openUrl: createAttachmentObjectUrl(file),
+          dataUrl: ''
         }];
       }
 
       for (const item of preparedItems) {
         if (available <= 0) break;
-        if (totalChars + item.dataUrl.length > MAX_TOTAL_ATTACHMENT_CHARS) {
+        if (item.dataUrl && totalChars + item.dataUrl.length > MAX_TOTAL_ATTACHMENT_CHARS) {
           throw new Error('Those images or video frames are too large together. Remove an attachment and try again.');
         }
         state.attachments.push({
@@ -564,11 +594,13 @@ async function handleAttachmentSelection(files) {
           width: item.width,
           height: item.height
         });
-        totalChars += item.dataUrl.length;
+        totalChars += item.dataUrl?.length || 0;
         available -= 1;
       }
       if (String(file.type || '').startsWith('video/')) {
         showToast(`Prepared ${preparedItems.length} video frames for visual analysis.`);
+      } else if (!String(file.type || '').startsWith('image/')) {
+        showToast(`${file.name || 'File'} attached. Open it from the attachment card; JARVIS analyzes images and video frames.`);
       }
     } catch (error) {
       showToast(error.message || `Could not add ${file.name || 'that media'}.`);
@@ -588,6 +620,12 @@ async function generate() {
     return '';
   }
 
+  const nonVisualAttachments = attachments.filter(attachment => !attachment.dataUrl);
+  if (nonVisualAttachments.length) {
+    showToast('This file can be opened from its attachment card, but JARVIS currently analyzes images and video frames only. Remove it before generating a reply.');
+    return '';
+  }
+
   const requestText = text || 'Please analyze the attached image(s).';
   const requestKey = `${text}\u0000${attachments.map(attachment => attachment.id).join('|')}`;
   if (state.pendingRequest?.key === requestKey) {
@@ -596,7 +634,7 @@ async function generate() {
     discardPendingRequest();
     const turnAttachments = attachments.map(({ id, name, size, type, dataUrl }) => ({ id, name, size, type, dataUrl }));
     const contextSignal = attachments.length
-      ? `attached ${attachments.length} image${attachments.length === 1 ? '' : 's'}`
+      ? `attached ${attachments.length} file${attachments.length === 1 ? '' : 's'}`
       : `latest ask: ${requestText.slice(0, 28)}${requestText.length > 28 ? '…' : ''}`;
     const turn = { from: 'Pasted message', text: requestText, attachments: turnAttachments, time: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date()) };
     state.turns.push(turn);
@@ -912,7 +950,7 @@ document.addEventListener('paste', event => {
   for (const item of Array.from(clipboard.items || [])) {
     if (item.kind !== 'file') continue;
     const file = item.getAsFile();
-    if (!file || !String(file.type || '').startsWith('image/')) continue;
+    if (!file) continue;
     const key = `${file.size}:${file.type}:${file.name || ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -920,7 +958,7 @@ document.addEventListener('paste', event => {
   }
   if (!files.length) {
     for (const file of Array.from(clipboard.files || [])) {
-      if (String(file.type || '').startsWith('image/')) files.push(file);
+      files.push(file);
     }
   }
   if (!files.length) return;
@@ -956,6 +994,7 @@ $('explainButton').addEventListener('click', () => {
   showToast(reason);
 });
 $('newThreadButton').addEventListener('click', () => {
+  releaseAttachmentObjectUrls();
   state.turns = [];
   state.context = [];
   state.incoming = '';
@@ -971,6 +1010,7 @@ $('newThreadButton').addEventListener('click', () => {
   generatingState.textContent = 'new thread';
   showToast('New empty thread ready');
 });
+window.addEventListener('beforeunload', releaseAttachmentObjectUrls);
 setupPwa();
 renderAttachmentList();
 renderMessages();
