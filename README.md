@@ -1,159 +1,160 @@
 # JARVIS Reply Assistant
 
-JARVIS Reply Assistant is an AI co-pilot for messenger conversations. It helps a person understand an incoming message, generate one natural tone-aware reply, and review the context used.
+JARVIS Reply Assistant is a browser-based AI workspace for turning incoming messages into clear, natural replies. You can paste conversation text, dictate a message, attach photos or video frames, choose a reply tone, and review the result before using it.
 
-> **Important:** JARVIS does not connect to or read personal WhatsApp chats. The WhatsApp-style conversation shown in the interface is a manual context workflow: paste the incoming message or relevant conversation text into the app, then review the generated reply yourself.
+JARVIS does **not** connect to or read personal WhatsApp, Messenger, SMS, or other private chats. Conversation content is entered manually by the user, and JARVIS never sends messages automatically.
 
-## Live versions
+## Open JARVIS
 
 - GitHub Pages frontend: <https://jonathanolum415-lab.github.io/jarvis-reply-assistant/>
-- Manus full-stack deployment: <https://jarvisreply-dvh8yfjn.manus.space>
+- Full-stack Manus deployment: <https://jarvisreply-dvh8yfjn.manus.space>
 
-## How it works
+## Features
 
-1. Paste an incoming message into the composer, use browser voice input, or attach one or more photos.
-2. Add an instruction such as “What error is visible in this screenshot?”; an attachment-only request is also supported.
-3. JARVIS combines the instruction with the visible multi-turn conversation, tracked context signals, selected response mode, and attached images.
-4. The backend validates the images and sends them to the managed LLM service as multimodal content through server-side credentials.
-5. JARVIS displays one natural assistant reply and an explanation of why it fits, with the uploaded photos visible in the conversation.
+### Reply generation
 
-The app never sends a WhatsApp, Messenger, SMS, or other chat message automatically.
+Choose a response style such as Professional, Friendly, Funny, Short, Apologetic, Romantic, or JARVIS. JARVIS uses the current message, visible conversation turns, selected tone, and context signals to generate one reply with a short explanation.
 
-## Main features
+### Organized coding answers
 
-### Direct reply assistance
+Technical answers use structured Markdown. Explanations stay separate from requested code, and multi-line code is rendered in labeled editor-style code blocks with readable formatting.
 
-The available response modes are Professional, Friendly, Funny, Short, Apologetic, Romantic, Research, and JARVIS. Each mode shapes one direct reply, while the context panel shows the conversation summary and tracked signals used to shape it.
+### Photo and media analysis
 
-Research mode keeps the question-and-answer process inside JARVIS. It asks the configured managed AI for a structured, self-contained research synthesis and explicitly prevents the assistant from redirecting the user to Google or another search engine. If a question depends on live facts beyond the model's knowledge, the response is expected to state that uncertainty rather than invent browsing or citations.
+Attach up to four images or video files. The browser sends actual image content to the backend, not just filenames. Video uploads are converted into representative frames for visual analysis. JARVIS can inspect screenshots, read visible error codes, describe images, and follow instructions about the attached media.
 
-### Photo analysis
+Supported image types include JPEG, PNG, WebP, and GIF. Some phone formats such as HEIC may need to be exported as JPEG or converted to a screenshot by the browser before analysis.
 
-Use the paperclip control to attach up to four photos. The browser previews the selected files and resizes oversized phone images before sending them. JARVIS receives the actual image content—not just the filename—so it can describe screenshots, identify visible errors, answer questions about a photo, or follow another instruction about the attached image. Supported browser-readable raster images are JPEG, PNG, WebP, GIF, and formats that the browser can transcode to JPEG. If Safari cannot decode an HEIC/HEIF photo, JARVIS shows a clear message asking you to export it as JPEG or choose a screenshot.
+### Research and in-app Search
 
-### Voice input and live voice
+Research stays inside JARVIS. It searches through the backend, displays source cards in the interface, and can generate a cited report from the returned excerpts.
 
-- **Simulate voice** demonstrates the transcript-to-reply flow.
-- **Live voice** uses the browser's Web Speech API where supported, commonly Chrome or Edge.
-- Captured speech is converted into a reply request and the generated reply can be read aloud with browser speech synthesis.
-- Voice conversations can be paused or stopped. Nothing is sent automatically.
+- Brave Search is used when `BRAVE_SEARCH_API_KEY` is configured.
+- Wikipedia's public API is used as a no-key fallback.
+- JARVIS does not redirect users to Google or another search-engine results page.
 
-Microphone permission and browser support are controlled by the browser; the app does not upload or store a recording as a chat message.
+### Voice dictation and notifications
 
-### Background tasks and notifications
+- Browser speech recognition can dictate the incoming message when supported.
+- The notification button can request browser notifications when a reply, search, or research task finishes.
+- Notifications depend on browser permissions and the page remaining active. They are not a replacement for a server-side background job queue.
 
-JARVIS can continue handling a submitted request while its app tab is in the background, as long as the browser keeps the page running and the device remains connected. Tap the bell control in the app header and allow browser notifications; JARVIS will notify you when a reply, search, or research report completes (or fails). Selecting a notification brings JARVIS back into focus. Browser pages cannot guarantee that work keeps running after the browser is fully closed, the device is shut down, or the operating system suspends the page. Reliable closed-browser jobs would require server-side task queueing plus push-notification infrastructure.
+### Installable web app
 
-### Installable PWA
+JARVIS includes a web manifest, install icons, and a service worker. Supported browsers can install it from the browser menu or use **Add to Home Screen**.
 
-The app includes a web manifest, standalone display mode, install icons, and a service worker for the interface shell. Live AI requests still require an internet connection. Supported browsers may show an install button; other browsers can use their normal **Add to Home Screen** or **Install** menu.
+## How the app works
 
-## Architecture
+1. Enter an incoming message, dictate one, or attach media.
+2. Select the response tone or open the Research workspace.
+3. Submit the request.
+4. The Node.js backend validates attachments and calls the configured OpenAI-compatible AI endpoint using server-only credentials.
+5. JARVIS displays the reply, explanation, research report, or media analysis in the interface.
+
+## Project structure
 
 ```text
-Browser frontend
-  ├─ index.html       Interface shell and accessible controls
-  ├─ app.js           UI state, reply and Research workflows, image attachments, voice, PWA install
-  ├─ styles.css       Responsive dark command-center layout
-  ├─ manifest.webmanifest / sw.js
-  └─ icons/
-
-Node.js server
-  ├─ server.mjs       Static serving, CORS, API routes, and LLM calls
-  └─ dist/             Vite production output
-
-Managed AI service
-  └─ Server-only MANUS_API_URL and MANUS_API_KEY credentials
+index.html              Main interface and accessible controls
+app.js                  Chat state, replies, attachments, dictation, Search, notifications
+plugins.js              Research workspace and report rendering
+styles.css              Responsive layout, themes, composer, and mobile styles
+server.mjs              Node.js server, API routes, validation, AI and search calls
+manifest.webmanifest    Installable web-app metadata
+sw.js                   Service worker for the app shell
+icons/                  PWA icons
+Dockerfile              Production container definition
 ```
 
-The GitHub Pages frontend routes its AI requests to the public Manus backend. When the app is served from the Manus deployment, the frontend uses same-origin API paths.
+## Backend configuration
 
-## API endpoints
+The backend reads credentials from environment variables in `server.mjs`. Keep these values on the server; never place them in `app.js`, `index.html`, GitHub Pages files, or committed source code.
 
-### `GET /api/health`
+Required for AI replies and media analysis:
 
-Returns deployment health and whether managed AI credentials are configured.
-
-```json
-{
-  "ok": true,
-  "aiConfigured": true
-}
+```env
+MANUS_API_URL=https://api.openai.com
+MANUS_API_KEY=your_provider_api_key
+MANUS_MODEL=gpt-4o-mini
+MANUS_VISION_MODEL=gpt-4o-mini
 ```
 
-### `POST /api/reply`
+`MANUS_API_URL` must be the provider root URL. The server appends `/v1/chat/completions` automatically. The configured provider must support OpenAI-compatible chat completions and image input for vision requests.
 
-Generates one reply from the selected mode, incoming message, visible turns, context signals, and optional image attachments. Research mode is handled by the same endpoint and stays in the JARVIS conversation rather than navigating to Google. The response includes an explanation and provider status. Attachments are sent in the request as `image_url` content parts containing browser-prepared data URLs; the API key remains server-side.
+Optional Search configuration:
 
-## Local development
+```env
+BRAVE_SEARCH_API_KEY=your_brave_search_key
+```
 
-Requirements:
+If the Brave key is omitted, in-app Search and Research use the Wikipedia fallback.
 
-- Node.js 22 or a compatible current Node.js release
-- npm
-- Managed AI runtime credentials for live AI responses
+## Run locally
 
-Install dependencies and start the development server:
+Requirements: Node.js 22 or a compatible current Node.js release, npm, and an OpenAI-compatible API key for live AI requests.
 
 ```bash
 npm ci
-MANUS_API_URL="https://your-managed-ai-endpoint" \
-MANUS_API_KEY="your-server-only-key" \
 npm run dev
 ```
 
 Open <http://localhost:3000>.
 
-Build and run the production container locally:
+To test the production build locally:
 
 ```bash
 npm ci
 npm run build
-NODE_ENV=production \
-MANUS_API_URL="https://your-managed-ai-endpoint" \
-MANUS_API_KEY="your-server-only-key" \
-npm start
+NODE_ENV=production npm start
 ```
 
-The Dockerfile performs the equivalent production build with Node 22, serves the compiled `dist/` output, and listens on port `3000` unless `PORT` is supplied.
+The server listens on `PORT` when supplied, or port `3000` by default.
 
-## Deployment notes
+## Deploy on Render
 
-For the Manus deployment, keep `MANUS_API_URL` and `MANUS_API_KEY` configured as server-side runtime secrets. Never place the API key in `app.js`, HTML, or any other browser-delivered asset.
+Create a Render **Web Service** connected to this repository with:
 
-For GitHub Pages, the root-level frontend files are intentionally kept alongside the `public/` copies because GitHub Pages serves the repository root directly. The Pages frontend uses the Manus deployment as its API origin; GitHub Pages itself does not run the Node backend.
-
-After changing the frontend or backend:
-
-```bash
-npm run build
-git diff --check
-git add .
-git commit -m "Describe the change"
-git push origin main
+```text
+Build Command: npm ci && npm run build
+Start Command: npm start
 ```
 
-The public GitHub mirror should also be updated when the Pages frontend is intended to change.
+Add the environment variables from the backend configuration section in Render's **Environment** settings. Do not commit a `.env` file containing real credentials.
 
+After deployment, verify the service with:
 
-## JARVIS Search
+```text
+https://your-render-service.onrender.com/api/health
+```
 
-JARVIS has a standalone in-app web search. Enter a query in the chat composer and select **Search**; results are requested directly from the backend and displayed in the JARVIS sidebar. Searching is separate from generating an AI reply, so ordinary chat messages do not trigger web searches. The Research workspace can also create an AI-written report grounded in the returned sources.
+A healthy service returns `ok: true`. The GitHub Pages frontend currently routes its API requests to the configured Manus backend; a Render-hosted full-stack copy serves the frontend and API from the same origin.
 
-JARVIS uses the **Brave Search API** when `BRAVE_SEARCH_API_KEY` is configured. When that key is unavailable, it uses Wikipedia's public API as a no-key fallback so Research still works inside JARVIS. It does not send users to Google Search or any other search-engine results page. Brave's current Search API pricing includes $5 in monthly free credits, with standard search priced at $5 per 1,000 requests. Usage beyond the free credit requires prepaid credits.
+## API routes
 
-Configure `BRAVE_SEARCH_API_KEY` as a **server-side environment variable** on the Node.js/Manus backend when Brave results are desired. Create the key from the [Brave Search API dashboard](https://brave.com/search/api/). Never put the key in `app.js`, HTML, or any browser-delivered file. The existing `MANUS_API_URL`, `MANUS_API_KEY`, and `MANUS_MODEL` settings continue to power AI replies and research-report synthesis.
+### `GET /api/health`
 
-Search results show titles, snippets, and source links inside JARVIS. A source link may open the publisher's website if the user chooses to follow it; arbitrary third-party sites cannot be forced to render inside an iframe. Search can operate without the MANUS AI key, while AI-generated research reports require the managed AI service as well.
+Returns service readiness, AI configuration status, vision readiness, and the active Search provider.
 
-## Privacy and safety boundaries
+### `POST /api/reply`
 
-- Conversation text is only sent to the configured AI endpoint when the user requests a reply.
-- Attached images are only sent to the configured AI endpoint when the user requests analysis.
-- The application does not send messages to WhatsApp or other messenger services.
-- No official WhatsApp personal-chat integration is claimed or required.
-- API credentials belong on the server and must not be committed to the repository.
+Generates a reply or analyzes attached images/video frames. The request can include the message, mode, visible turns, context signals, and up to four validated attachments.
 
-## Project status
+### `POST /api/search`
 
-This is an early version focused on a polished, installable reply workspace. It demonstrates context-aware replies and browser voice interaction without pretending to be a privileged messenger client.
+Searches for a query and returns source titles, snippets, URLs, and the provider used. Results are rendered in the JARVIS sidebar.
+
+### `POST /api/research`
+
+Searches for a topic and asks the configured AI service to synthesize a cited report from the returned excerpts.
+
+## Privacy and limitations
+
+- JARVIS does not have privileged access to personal messenger accounts.
+- Messages and attachments are sent to the configured AI endpoint only when the user submits a request.
+- API keys are server-side credentials and must not be exposed in frontend code.
+- Browser dictation and notifications depend on device permissions and browser support.
+- Research quality depends on the configured Search provider and the available source excerpts.
+- The app does not automatically send, post, or reply to anyone in a messenger app.
+
+## License
+
+This repository is private project software. Add a license here if the project is later distributed publicly.
