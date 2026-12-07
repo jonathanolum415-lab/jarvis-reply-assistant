@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PDFParse } from "pdf-parse";
 import mammoth from "mammoth";
+import WordExtractor from "word-extractor";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const staticRoot =
@@ -27,8 +28,10 @@ const allowedImageTypes = new Set([
 ]);
 const allowedDocumentTypes = new Set([
   "application/pdf",
+  "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
+const legacyWordExtractor = new WordExtractor();
 const allowedOrigins = new Set([
   "https://jonathanolum415-lab.github.io",
   "https://jarvisreply-dvh8yfjn.manus.space",
@@ -142,6 +145,9 @@ function hasKnownImageHeader(type, bytes) {
 
 function hasKnownDocumentHeader(type, bytes) {
   if (type === "application/pdf") return bytes.subarray(0, 5).toString("ascii") === "%PDF-";
+  if (type === "application/msword") {
+    return bytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+  }
   if (type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
     return bytes.length >= 4 && bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
   }
@@ -157,6 +163,10 @@ async function extractDocumentText(type, bytes) {
     } finally {
       await parser.destroy();
     }
+  }
+  if (type === "application/msword") {
+    const document = await legacyWordExtractor.extract(bytes);
+    return String(document.getBody() || "");
   }
   const result = await mammoth.extractRawText({ buffer: bytes });
   return String(result.value || "");
@@ -178,7 +188,7 @@ async function normalizeAttachments(rawAttachments) {
     const match = dataUrl.match(/^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/i);
     const declaredType = String(match?.[1] || "").toLowerCase();
     if (!match || !allowedImageTypes.has(declaredType) && !allowedDocumentTypes.has(declaredType)) {
-      throw new Error(`Attachment ${index + 1} is not a supported image, PDF, or DOCX file.`);
+      throw new Error(`Attachment ${index + 1} is not a supported image, PDF, DOC, or DOCX file.`);
     }
     const encoded = match[2].replace(/\s/g, "");
     if (encoded.length > maxAttachmentChars)
@@ -194,7 +204,7 @@ async function normalizeAttachments(rawAttachments) {
         ? !hasKnownImageHeader(declaredType, bytes)
         : bytes.length > maxDocumentBytes || !hasKnownDocumentHeader(declaredType, bytes))
     ) {
-      throw new Error(`Attachment ${index + 1} is not a valid ${allowedImageTypes.has(declaredType) ? "supported image" : "PDF or DOCX document"}.`);
+      throw new Error(`Attachment ${index + 1} is not a valid ${allowedImageTypes.has(declaredType) ? "supported image" : "PDF, DOC, or DOCX document"}.`);
     }
     totalChars += encoded.length;
     if (totalChars > maxTotalAttachmentChars)

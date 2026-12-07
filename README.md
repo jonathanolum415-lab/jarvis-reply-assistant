@@ -21,7 +21,7 @@ Technical answers use structured Markdown. Explanations stay separate from reque
 
 Attach up to four files of any type. Every attachment appears as a card with an **Open** link so it can be opened in the browser or the device's associated app. The browser sends actual image content to the backend, not just filenames. Video uploads are converted into representative frames for visual analysis. JARVIS can inspect screenshots, read visible error codes, describe images, and follow instructions about the attached media.
 
-JARVIS analyzes images, video frames, PDF text, and DOCX text. PDF and Word files are extracted on the server and the extracted text is supplied to the AI as document context. Other file types can be opened from the attachment card but are not sent to the AI for analysis yet. Supported image types include JPEG, PNG, WebP, and GIF. Some phone formats such as HEIC may need to be exported as JPEG or converted to a screenshot by the browser before analysis.
+JARVIS analyzes images, video frames, PDF text, and both legacy DOC and modern DOCX text. PDF and Word files are extracted on the server and the extracted text is supplied to the AI as document context. Other file types can be opened from the attachment card but are not sent to the AI for analysis yet. Supported image types include JPEG, PNG, WebP, and GIF. Some phone formats such as HEIC may need to be exported as JPEG or converted to a screenshot by the browser before analysis.
 
 ### Research and in-app Search
 

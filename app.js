@@ -575,7 +575,7 @@ async function handleAttachmentSelection(files) {
           openUrl: createAttachmentObjectUrl(file),
           ...prepared
         }];
-      } else if (['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(String(file.type || '').toLowerCase())) {
+      } else if (['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(String(file.type || '').toLowerCase())) {
         const dataUrl = await readAsDataUrl(file);
         if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) {
           throw new Error(`${file.name || 'That document'} is too large to send. Choose a document smaller than 4 MB.`);
@@ -620,7 +620,7 @@ async function handleAttachmentSelection(files) {
       }
       if (String(file.type || '').startsWith('video/')) {
         showToast(`Prepared ${preparedItems.length} video frames for visual analysis.`);
-      } else if (['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(String(file.type || '').toLowerCase())) {
+      } else if (['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(String(file.type || '').toLowerCase())) {
         showToast(`${file.name || 'Document'} attached. JARVIS will extract its text when you generate a request.`);
       } else if (!String(file.type || '').startsWith('image/')) {
         showToast(`${file.name || 'File'} attached. Open it from the attachment card; JARVIS analyzes images and video frames.`);
