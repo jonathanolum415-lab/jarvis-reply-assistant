@@ -1,0 +1,3 @@
+# Route API requests to index.php. Requires Apache mod_rewrite.
+RewriteEngine On
+RewriteRule ^api/(.*)$ index.php?route=api/$1 [QSA,L]
