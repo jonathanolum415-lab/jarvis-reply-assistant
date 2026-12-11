@@ -6,6 +6,10 @@ from pathlib import Path
 import requests
 from pc_control import run_action
 
+DEFAULT_BASE_URL = "http://localhost:11434/v1"
+DEFAULT_MODEL = "qwen2.5:7b"
+DEFAULT_API_KEY = "ollama"
+
 HELP = ("Commands I understand:\\n"
         "• open / launch [Notepad, Calculator, Paint, File Explorer, Chrome, Edge, VS Code]\\n"
         "• close [Chrome, Edge, Notepad, Paint, Calculator, VS Code, Command Prompt, PowerShell] (confirmation required)\\n"
@@ -19,15 +23,32 @@ HELP = ("Commands I understand:\\n"
         "PC actions are allowlisted; close-app commands ask before ending a process.")
 
 def load_config():
-    """Load key/value settings from desktop-app/config.env without extra dependencies."""
+    """Load local settings without overriding environment variables set by the user."""
     config_path = Path(__file__).resolve().parent / "config.env"
-    if config_path.exists():
-        for line in config_path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, value = line.split("=", 1)
-            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+    if not config_path.exists():
+        return
+    try:
+        lines = config_path.read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip()
+        if len(value) >= 2 and value[0] in ("'", '"') and value[-1] == value[0]:
+            value = value[1:-1]
+        if key in {"AI_BASE_URL", "AI_API_KEY", "AI_MODEL"}:
+            os.environ.setdefault(key, value)
+
+def ai_settings():
+    """Resolve Ollama defaults while allowing compatible endpoint overrides."""
+    return {
+        "base_url": os.getenv("AI_BASE_URL", DEFAULT_BASE_URL).strip().rstrip("/"),
+        "api_key": os.getenv("AI_API_KEY", DEFAULT_API_KEY).strip(),
+        "model": os.getenv("AI_MODEL", DEFAULT_MODEL).strip(),
+    }
 
 class Jarvis:
     def __init__(self, root):
@@ -48,7 +69,9 @@ class Jarvis:
         self.chat = tk.Text(root, bg="#171c28", fg="#e7ecf5", wrap="word",
                             font=("Segoe UI", 11), relief="flat", padx=10, pady=10)
         self.chat.pack(fill="both", expand=True, padx=12, pady=8)
-        self.chat.insert("end", "JARVIS: PC control is online. AI chat activates when config.env has a valid provider setup.\\nTry: open Chrome, or ask me a question.\\n\\n")
+        settings = ai_settings()
+        self.chat.insert("end", "JARVIS: PC control is online. AI uses " + settings["model"] +
+                         " at " + settings["base_url"] + ".\nTry: open Chrome, or ask me a question.\n\n")
         self.chat.configure(state="disabled")
         row = tk.Frame(root, bg="#10131b")
         row.pack(fill="x", padx=12, pady=12)
@@ -60,7 +83,7 @@ class Jarvis:
 
     def log(self, speaker, text):
         self.chat.configure(state="normal")
-        self.chat.insert("end", speaker + ": " + text + "\\n\\n")
+        self.chat.insert("end", speaker + ": " + text + "\n\n")
         self.chat.see("end")
         self.chat.configure(state="disabled")
 
@@ -68,12 +91,12 @@ class Jarvis:
         return messagebox.askyesno(title, details, parent=self.root)
 
     def ask_ai(self, prompt):
-        base_url = os.getenv("AI_BASE_URL", "").strip().rstrip("/")
-        api_key = os.getenv("AI_API_KEY", "").strip()
-        model = os.getenv("AI_MODEL", "").strip()
-        if not base_url or not api_key or not model or "YOUR_PROVIDER" in base_url or "replace_with" in api_key:
-            return ("AI chat isn't configured yet. Copy config.env.example to config.env in the desktop-app folder, "
-                    "then add your provider's base URL, API key, and model name. Keep that file private.")
+        settings = ai_settings()
+        base_url, api_key, model = settings["base_url"], settings["api_key"], settings["model"]
+        if not base_url or not api_key or not model:
+            return "AI settings are incomplete. Check AI_BASE_URL, AI_API_KEY, and AI_MODEL in desktop-app/config.env."
+        if not base_url.startswith(("http://", "https://")):
+            return "AI_BASE_URL must start with http:// or https://. Check desktop-app/config.env."
         if not base_url.endswith("/v1"):
             base_url += "/v1"
         endpoint = base_url + "/chat/completions"
@@ -89,7 +112,7 @@ class Jarvis:
                 endpoint,
                 headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
                 json={"model": model, "messages": messages, "temperature": 0.7},
-                timeout=45,
+                timeout=(5, 120),
             )
             response.raise_for_status()
             data = response.json()
@@ -103,12 +126,16 @@ class Jarvis:
             self.history = self.history[-12:]
             return answer
         except requests.Timeout:
-            return "The AI request timed out. Check your connection or try again."
+            return "The local AI request timed out. Confirm Ollama is running, the model is downloaded, and try again."
         except requests.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else "unknown"
-            return "The AI provider returned HTTP " + str(status) + ". Check the API key, model name, and provider settings."
-        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
-            return "I couldn't get an AI reply. Check config.env and the provider connection. Details: " + str(exc)
+            return ("Ollama returned HTTP " + str(status) +
+                    ". Confirm Ollama is running and AI_MODEL matches a model shown by ollama list.")
+        except requests.RequestException as exc:
+            return ("Couldn't reach the AI endpoint at " + base_url +
+                    ". Start Ollama and check AI_BASE_URL in config.env. Details: " + str(exc))
+        except (ValueError, KeyError, IndexError, TypeError):
+            return "The AI endpoint returned an unexpected response. Check that Ollama is running and try again."
 
     def send(self):
         prompt = self.entry.get().strip()

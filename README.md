@@ -61,7 +61,14 @@ manifest.webmanifest    Installable web-app metadata
 sw.js                   Service worker for the app shell
 icons/                  PWA icons
 Dockerfile              Production container definition
+desktop-app/            Windows desktop app with local Ollama AI and PC control
 ```
+
+## Windows desktop app with local Ollama
+
+The `desktop-app` folder contains a Windows 11 Tkinter app. Its AI chat connects to Ollama locally at `http://localhost:11434/v1` by default and uses `qwen2.5:7b`; prompts are not sent to a hosted AI service. PC-control commands continue to be handled locally before AI chat.
+
+For exact install, configuration, run, and troubleshooting steps, see [desktop-app/README.md](desktop-app/README.md). In brief, install Ollama, run `ollama pull qwen2.5:7b`, install Python requirements from `desktop-app`, copy `config.env.example` to the ignored `config.env`, then launch `run_jarvis.bat`. The model download needs internet once; local chat needs Ollama running afterward.
 
 ## Backend configuration
 
