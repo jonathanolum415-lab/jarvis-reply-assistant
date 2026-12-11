@@ -1,12 +1,1 @@
-JARVIS Desktop AI — Windows 11 starter
-
-This starter provides a small Windows desktop chat window and allowlisted app launch commands.
-
-Install Python 3.11+ from https://www.python.org/downloads/windows/ (check Add Python to PATH), then download this branch ZIP:
-https://github.com/jonathanolum415-lab/jarvis-reply-assistant/archive/refs/heads/jarvis-desktop-win11.zip
-Extract it. Open Command Prompt in the desktop-app folder and run: python -m pip install -r requirements.txt
-Then run run_jarvis.bat or python jarvis_desktop.py.
-
-Supported commands currently: open Notepad, open Calculator, open Paint, open File Explorer, open Chrome, open Edge, open VSCode, google <search>, open website <url>.
-
-This is an initial starter; AI backend connection, voice, full file actions, window closing, and stronger safety confirmations are planned next. Local PC actions only occur while the program is running.
+JARVIS Desktop AI — Windows 11 starter (PC controls phase 1)\n\nInstall Python 3.11+ from https://www.python.org/downloads/windows/ and enable Add Python to PATH. Download the branch ZIP:\nhttps://github.com/jonathanolum415-lab/jarvis-reply-assistant/archive/refs/heads/jarvis-desktop-win11.zip\nExtract it. Open Command Prompt in the desktop-app folder and run: python -m pip install -r requirements.txt\nLaunch with run_jarvis.bat or python jarvis_desktop.py.\n\nCommands supported now:\n- open/launch Notepad, Calculator, Paint, File Explorer, Command Prompt, PowerShell, Chrome, Edge, VS Code\n- close/quit/exit allowlisted apps (asks for confirmation before taskkill; unsaved changes can be lost)\n- open file <path> / open folder <path>\n- list files in <path> (up to 40 directory entries)\n- find file <name> (bounded search of Desktop, Documents, Downloads; maximum 3000 directory visits and 20 matches)\n- google <query> / search web for <query>\n- open website <domain or URL>\n\nSafety: JARVIS does not accept arbitrary shell commands, delete files, or perform file moves. App termination is limited to a hard-coded allowlist and prompts first. PC operations run locally on the user's Windows machine while this app is open.\n\nAI chat integration, microphone/voice, hotkey activation, window-level controls, and further features are next phases; this build is not yet the complete Dexter-style assistant.
