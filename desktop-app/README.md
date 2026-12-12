@@ -2,6 +2,8 @@
 
 The desktop app sends AI chat requests to Ollama running on this PC. With Ollama and the model installed, chat works without sending prompts to a cloud AI provider. PC-control commands continue to run locally through the existing allowlisted command handler.
 
+The updated window is titled **JARVIS Desktop AI — Ollama Chat** and shows **OLLAMA CHAT • PC CONTROL • BUILD 2** in its header. To replace an older copy, close JARVIS, extract a fresh branch ZIP to a new folder, then launch `desktop-app/run_jarvis.bat` from that new folder. No Ollama or Python reinstall is needed.
+
 ## Requirements
 
 - Windows 10 or 11

@@ -55,31 +55,61 @@ class Jarvis:
         load_config()
         self.root = root
         self.history = []
-        root.title("JARVIS Desktop AI — Windows 11")
-        root.geometry("760x600")
-        root.minsize(560, 420)
+        root.title("JARVIS Desktop AI — Ollama Chat")
+        root.geometry("900x700")
+        root.minsize(680, 500)
         root.configure(bg="#10131b")
         header = tk.Frame(root, bg="#10131b")
         header.pack(fill="x", padx=12, pady=(12, 4))
         tk.Label(header, text="J.A.R.V.I.S.", bg="#10131b", fg="#ff5364",
                  font=("Segoe UI", 21, "bold")).pack(side="left")
-        tk.Label(header, text="DESKTOP AI • PC CONTROL", bg="#10131b", fg="#aab4c8",
-                 font=("Segoe UI", 9)).pack(side="left", padx=12)
+        tk.Label(header, text="OLLAMA CHAT  •  PC CONTROL  •  BUILD 2", bg="#10131b", fg="#77e5c0",
+                 font=("Segoe UI", 9, "bold")).pack(side="left", padx=12)
         ttk.Button(header, text="Help", command=lambda: messagebox.showinfo("JARVIS commands", HELP)).pack(side="right")
-        self.chat = tk.Text(root, bg="#171c28", fg="#e7ecf5", wrap="word",
+        chat_frame = tk.Frame(root, bg="#10131b")
+        chat_frame.pack(fill="both", expand=True, padx=12, pady=8)
+        self.chat = tk.Text(chat_frame, bg="#171c28", fg="#e7ecf5", wrap="word",
                             font=("Segoe UI", 11), relief="flat", padx=10, pady=10)
-        self.chat.pack(fill="both", expand=True, padx=12, pady=8)
+        scrollbar = ttk.Scrollbar(chat_frame, orient="vertical", command=self.chat.yview)
+        self.chat.configure(yscrollcommand=scrollbar.set)
+        self.chat.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
         settings = ai_settings()
         self.chat.insert("end", "JARVIS: PC control is online. AI uses " + settings["model"] +
                          " at " + settings["base_url"] + ".\nTry: open Chrome, or ask me a question.\n\n")
         self.chat.configure(state="disabled")
-        row = tk.Frame(root, bg="#10131b")
-        row.pack(fill="x", padx=12, pady=12)
-        self.entry = tk.Entry(row, bg="#202737", fg="white", insertbackground="white",
-                              font=("Segoe UI", 11), relief="flat")
-        self.entry.pack(side="left", fill="x", expand=True, ipady=9, padx=(0, 8))
+        composer = tk.Frame(root, bg="#10131b")
+        composer.pack(fill="x", padx=12, pady=(4, 14))
+        tk.Label(composer, text="MESSAGE JARVIS", bg="#10131b", fg="#aab4c8",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 6))
+        row = tk.Frame(composer, bg="#10131b")
+        row.pack(fill="x")
+        self.entry = tk.Entry(row, bg="#f1f4f8", fg="#151a24", insertbackground="#151a24",
+                              font=("Segoe UI", 12), relief="solid", bd=1)
+        self.entry.pack(side="left", fill="x", expand=True, ipady=10, padx=(0, 8))
+        self.entry.insert(0, self.PLACEHOLDER)
+        self.entry.configure(fg="#687386")
+        self.entry.bind("<FocusIn>", self._clear_placeholder)
+        self.entry.bind("<FocusOut>", self._restore_placeholder)
         self.entry.bind("<Return>", lambda event: self.send())
-        ttk.Button(row, text="Send", command=self.send).pack(side="right")
+        tk.Button(row, text="SEND", command=self.send, bg="#32d6b0", fg="#10131b",
+                  activebackground="#64ebca", activeforeground="#10131b",
+                  font=("Segoe UI", 10, "bold"), relief="flat", padx=22, pady=9,
+                  cursor="hand2").pack(side="right")
+        self.entry.focus_set()
+
+    PLACEHOLDER = "Type a message or PC command, then press Enter…"
+
+    def _clear_placeholder(self, _event=None):
+        if self.entry.get() == self.PLACEHOLDER:
+            self.entry.delete(0, "end")
+            self.entry.configure(fg="#151a24")
+
+    def _restore_placeholder(self, _event=None):
+        if not self.entry.get().strip():
+            self.entry.delete(0, "end")
+            self.entry.insert(0, self.PLACEHOLDER)
+            self.entry.configure(fg="#687386")
 
     def log(self, speaker, text):
         self.chat.configure(state="normal")
@@ -139,7 +169,7 @@ class Jarvis:
 
     def send(self):
         prompt = self.entry.get().strip()
-        if not prompt:
+        if not prompt or prompt == self.PLACEHOLDER:
             return
         self.entry.delete(0, "end")
         self.log("You", prompt)
